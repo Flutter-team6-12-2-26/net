@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import mimetypes
 import os
 import threading
 import time
@@ -94,6 +95,7 @@ _ARTICLES_LOCK = threading.Lock()
 _LOGO_CACHE: dict[str, tuple[bytes, str]] = {}
 _MARKET_CACHE: dict[str, object] = {'ts': 0.0, 'data': None}
 _CACHE_FILE = os.path.join(os.path.dirname(__file__), 'articles_cache.json')
+_WEB_DIR = os.path.join(os.path.dirname(__file__), 'web_app')
 
 
 def _load_cached_articles() -> None:
@@ -214,7 +216,7 @@ def _start_api_server(port: int | None = None) -> None:
             parsed = urlparse(self.path)
             params = parse_qs(parsed.query)
 
-            if parsed.path in ('/', '/health'):
+            if parsed.path == '/health':
                 with _ARTICLES_LOCK:
                     count = len(_LATEST_ARTICLES)
                 body = json.dumps({'status': 'ok', 'articles': count}).encode('utf-8')
@@ -254,6 +256,34 @@ def _start_api_server(port: int | None = None) -> None:
                 return
 
             if parsed.path != '/articles':
+                if os.path.isdir(_WEB_DIR):
+                    rel_path = parsed.path.lstrip('/') or 'index.html'
+                    safe_path = os.path.normpath(os.path.join(_WEB_DIR, rel_path))
+                    if not safe_path.startswith(_WEB_DIR) or not os.path.isfile(safe_path):
+                        safe_path = os.path.join(_WEB_DIR, 'index.html')
+                    if os.path.isfile(safe_path):
+                        with open(safe_path, 'rb') as f:
+                            data = f.read()
+                        ctype, _ = mimetypes.guess_type(safe_path)
+                        self.send_response(200)
+                        self.send_header('Content-Type', ctype or 'application/octet-stream')
+                        self.send_header('Content-Length', str(len(data)))
+                        self.end_headers()
+                        self.wfile.write(data)
+                        return
+
+                if parsed.path == '/':
+                    with _ARTICLES_LOCK:
+                        count = len(_LATEST_ARTICLES)
+                    body = json.dumps({'status': 'ok', 'articles': count}).encode('utf-8')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json; charset=utf-8')
+                    self.send_header('Access-Control-Allow-Origin', '*')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+
                 self.send_response(404)
                 self.end_headers()
                 return
