@@ -19,12 +19,34 @@ class LocalCacheService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('$_articlesPrefix$category');
-      if (raw == null || raw.isEmpty) return [];
+      if (raw != null && raw.isNotEmpty) {
+        final list = jsonDecode(raw) as List<dynamic>;
+        return list
+            .map((item) => Article.fromMap(item as Map<String, dynamic>))
+            .toList();
+      }
 
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((item) => Article.fromMap(item as Map<String, dynamic>))
-          .toList();
+      // Fall back to filtering the cached "ទាំងអស់" feed so every tab works offline
+      if (category != 'ទាំងអស់') {
+        final allRaw = prefs.getString('${_articlesPrefix}ទាំងអស់');
+        if (allRaw != null && allRaw.isNotEmpty) {
+          final allList = (jsonDecode(allRaw) as List<dynamic>)
+              .map((item) => Article.fromMap(item as Map<String, dynamic>))
+              .toList();
+          if (category == 'វីដេអូ') {
+            return allList.where((a) {
+              final link = a.link.toLowerCase();
+              return link.contains('youtube.com') ||
+                  link.contains('youtu.be') ||
+                  a.source.toLowerCase().contains('youtube');
+            }).toList();
+          }
+          final filtered =
+              allList.where((a) => a.category == category).toList();
+          if (filtered.isNotEmpty) return filtered;
+        }
+      }
+      return [];
     } catch (_) {
       return [];
     }

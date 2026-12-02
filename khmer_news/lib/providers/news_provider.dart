@@ -30,6 +30,14 @@ class NewsProvider extends ChangeNotifier {
     if (category != null) {
       _selectedCategory = category;
     }
+
+    // Show cached old news immediately while refreshing in background
+    final cached = await _cacheService.loadArticles(_selectedCategory);
+    if (cached.isNotEmpty) {
+      _articles = cached;
+      notifyListeners();
+    }
+
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
