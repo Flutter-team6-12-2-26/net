@@ -29,23 +29,14 @@ class _VideosScreenState extends State<VideosScreen> {
 
   int _selectedChannelIndex = 0;
 
-  List<Article> _filterVideos(List<Article> articles) {
-    final allVideos = articles.where((a) {
-      final link = a.link.toLowerCase();
-      return link.contains('youtube.com') ||
-          link.contains('youtu.be') ||
-          a.source.toLowerCase().contains('youtube');
-    }).toList();
-
+  List<Article> _filterVideos(List<Article> allVideos) {
     final keyword = _channels[_selectedChannelIndex].keyword;
     if (keyword.isEmpty) return allVideos;
 
-    final filtered = allVideos.where((a) {
+    return allVideos.where((a) {
       final text = '${a.source} ${a.title}'.toLowerCase();
       return text.contains(keyword);
     }).toList();
-
-    return filtered;
   }
 
   @override
@@ -53,7 +44,7 @@ class _VideosScreenState extends State<VideosScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final newsProvider = context.watch<NewsProvider>();
-    final videos = _filterVideos(newsProvider.articles);
+    final videos = _filterVideos(newsProvider.videos);
     final todayText = DateFormatter.formatFull(DateTime.now());
 
     return Scaffold(

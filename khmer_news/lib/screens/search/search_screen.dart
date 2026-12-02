@@ -23,10 +23,10 @@ class _SearchScreenState extends State<SearchScreen> {
   static const List<String> _trendingTopics = [
     'កម្ពុជា',
     'សេដ្ឋកិច្ច',
+    'ទីផ្សារ',
     'បច្ចេកវិទ្យា',
     'AI',
     'កីឡា',
-    'ពិភពលោក',
   ];
 
   @override
@@ -57,6 +57,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final activeColor = isDark ? const Color(0xFF60A5FA) : AppColors.primary;
 
     var results = context.watch<NewsProvider>().searchArticles(_query);
     if (_selectedCategory == 'វីដេអូ') {
@@ -74,41 +75,46 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 60,
+        toolbarHeight: 58,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: isDark
             ? const Color(0xFF0E1117)
             : AppColors.lightBackground,
-        title: const Text(
-          AppStrings.search,
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+        title: Row(
+          children: [
+            const Text(
+              AppStrings.search,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            ),
+            const Spacer(),
+            Text(
+              '${results.length} អត្ថបទ',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
         ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Modern Pill Search Bar
+          // Sleek Search Input
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
             child: Container(
               decoration: BoxDecoration(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.06)
                     : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
+                      ? Colors.white.withValues(alpha: 0.09)
                       : AppColors.lightBorder,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
               child: TextField(
                 controller: _controller,
@@ -121,16 +127,17 @@ class _SearchScreenState extends State<SearchScreen> {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                    horizontal: 14,
+                    vertical: 13,
                   ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
+                    size: 20,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 20),
+                          icon: const Icon(Icons.close_rounded, size: 19),
                           onPressed: () {
                             _controller.clear();
                             setState(() => _query = '');
@@ -143,106 +150,83 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
 
-          // Category Filter Strip
-          SizedBox(
-            height: 38,
+          // Clean Underline Category Tabs (no boxes)
+          Container(
+            height: 40,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : AppColors.lightBorder,
+                ),
+              ),
+            ),
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
               itemCount: RssSources.categories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 20),
               itemBuilder: (context, index) {
                 final cat = RssSources.categories[index];
                 final isSelected = cat == _selectedCategory;
                 return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _selectedCategory = cat),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.primary
-                          : (isDark
-                              ? Colors.white.withValues(alpha: 0.06)
-                              : AppColors.lightSurface),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.transparent
-                            : (isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : AppColors.lightBorder),
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
                         cat,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: isSelected ? 13.5 : 13,
                           fontWeight:
                               isSelected ? FontWeight.w700 : FontWeight.w500,
                           color: isSelected
-                              ? Colors.white
+                              ? theme.colorScheme.onSurface
                               : theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
+                      const SizedBox(height: 7),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsets.only(bottom: 2),
+                        height: 2.5,
+                        width: isSelected ? 24 : 0,
+                        decoration: BoxDecoration(
+                          color: activeColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               },
             ),
           ),
 
-          const SizedBox(height: 10),
-
-          // Trending Topics & Recent Searches
+          // Clean Hashtag Trending Strip (box-free)
           SizedBox(
-            height: 36,
+            height: 38,
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               scrollDirection: Axis.horizontal,
               itemCount: _trendingTopics.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 16),
               itemBuilder: (context, index) {
                 final topic = _trendingTopics[index];
                 final isActive = _query == topic;
                 return GestureDetector(
                   onTap: () => _applyQuery(isActive ? '' : topic),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
+                  child: Text(
+                    '#$topic',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight:
+                          isActive ? FontWeight.w700 : FontWeight.w500,
                       color: isActive
-                          ? AppColors.primary.withValues(alpha: 0.16)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isActive
-                            ? AppColors.primary
-                            : (isDark
-                                ? Colors.white.withValues(alpha: 0.10)
-                                : AppColors.lightBorder),
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        '# $topic',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              isActive ? FontWeight.w600 : FontWeight.normal,
-                          color: isActive
-                              ? (isDark
-                                  ? const Color(0xFF93C5FD)
-                                  : AppColors.primary)
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                          ? activeColor
+                          : theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 );
@@ -250,61 +234,44 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
 
-          if (_recentSearches.isNotEmpty) ...[
+          if (_recentSearches.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'ប្រវត្តិស្វែងរក',
-                    style: theme.textTheme.labelMedium?.copyWith(
+                    'ថ្មីៗ:',
+                    style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const Spacer(),
+                  ..._recentSearches.map(
+                    (recent) => GestureDetector(
+                      onTap: () => _applyQuery(recent),
+                      child: Text(
+                        recent,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: activeColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ),
                   GestureDetector(
                     onTap: () => setState(() => _recentSearches.clear()),
-                    child: Text(
-                      'សម្អាត',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                scrollDirection: Axis.horizontal,
-                itemCount: _recentSearches.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final recent = _recentSearches[index];
-                  return ActionChip(
-                    avatar: const Icon(Icons.history_rounded, size: 15),
-                    label: Text(recent, style: const TextStyle(fontSize: 12)),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _applyQuery(recent),
-                  );
-                },
-              ),
-            ),
-          ],
-
-          // Live Result Count
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: Text(
-              'រកឃើញ ${results.length} អត្ថបទ',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
 
           // Results List
           Expanded(

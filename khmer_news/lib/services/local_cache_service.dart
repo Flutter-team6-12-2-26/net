@@ -148,9 +148,50 @@ class LocalCacheService {
         source: 'ព័ត៌មានក្រៅបណ្តាញ',
         category: 'ទីផ្សារ',
       ),
+      Article(
+        id: 'offline_vid_1',
+        title: 'Fresh News TV: ព័ត៌មានជាតិ និងអន្តរជាតិប្រចាំថ្ងៃ',
+        description: 'ការផ្សាយវីដេអូព័ត៌មានទាន់ហេតុការណ៍ពី Fresh News។',
+        link: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+        publishedAt: now.subtract(const Duration(minutes: 30)),
+        source: 'YouTube: FRESH NEWS',
+        category: 'ជាតិ',
+      ),
+      Article(
+        id: 'offline_vid_2',
+        title: 'PNN News: របាយការណ៍សេដ្ឋកិច្ច និងសង្គមកម្ពុជា',
+        description: 'វីដេអូព័ត៌មានពិសេសពីទូរទស្សន៍ PNN។',
+        link: 'https://www.youtube.com/watch?v=5qap5aO4i9A',
+        publishedAt: now.subtract(const Duration(hours: 1)),
+        source: 'YouTube: PNN TV NEWS OFFICIAL',
+        category: 'សេដ្ឋកិច្ច',
+      ),
+      Article(
+        id: 'offline_vid_3',
+        title: 'កម្ពុជាថ្មី TV: ព័ត៌មានទាន់ហេតុការណ៍ និងបច្ចេកវិទ្យា',
+        description: 'វីដេអូព័ត៌មានប្រចាំថ្ងៃពីកម្ពុជាថ្មី។',
+        link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        publishedAt: now.subtract(const Duration(hours: 2)),
+        source: 'YouTube: TV Kampuchea Thmey',
+        category: 'ជាតិ',
+      ),
+      Article(
+        id: 'offline_vid_4',
+        title: 'VOA ខ្មែរ: ព័ត៌មានអន្តរជាតិ និងកិច្ចសហប្រតិបត្តិការតំបន់',
+        description: 'ការផ្សាយវីដេអូព័ត៌មានពី VOA ខ្មែរ។',
+        link: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+        publishedAt: now.subtract(const Duration(hours: 4)),
+        source: 'YouTube: VOA Khmer',
+        category: 'អន្តរជាតិ',
+      ),
     ];
 
     if (category == 'ទាំងអស់') return allSamples;
+    if (category == 'វីដេអូ') {
+      return allSamples
+          .where((a) => a.link.contains('youtube.com'))
+          .toList();
+    }
     final filtered = allSamples.where((a) => a.category == category).toList();
     return filtered.isEmpty ? allSamples : filtered;
   }

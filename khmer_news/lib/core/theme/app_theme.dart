@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 class AppTheme {
   AppTheme._();
 
   static ThemeData lightTheme() {
-    final fontFamily = GoogleFonts.notoSansKhmer().fontFamily;
+    const fontFamily = 'NotoSansKhmer';
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -57,7 +56,7 @@ class AppTheme {
   }
 
   static ThemeData darkTheme() {
-    final fontFamily = GoogleFonts.notoSansKhmer().fontFamily;
+    const fontFamily = 'NotoSansKhmer';
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,

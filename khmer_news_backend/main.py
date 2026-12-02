@@ -123,37 +123,66 @@ def _save_cached_articles(articles: list[dict]) -> None:
 
 def _fetch_market_data() -> list[dict]:
     now = time.time()
-    if _MARKET_CACHE['data'] is not None and now - float(_MARKET_CACHE['ts']) < 300:
+    if _MARKET_CACHE['data'] is not None and now - float(_MARKET_CACHE['ts']) < 180:
         return _MARKET_CACHE['data']  # type: ignore[return-value]
 
     items: list[dict] = []
+
+    # 1. Try Binance public 24hr ticker (fast, reliable, rarely rate-limited)
     try:
-        cg = requests.get(
-            'https://api.coingecko.com/api/v3/simple/price',
-            params={
-                'ids': 'bitcoin,ethereum,pax-gold',
-                'vs_currencies': 'usd',
-                'include_24hr_change': 'true',
-            },
-            timeout=8,
+        bn = requests.get(
+            'https://api.binance.com/api/v3/ticker/24hr',
+            params={'symbols': '["BTCUSDT","ETHUSDT","PAXGUSDT"]'},
+            timeout=6,
         )
-        if cg.status_code == 200:
-            data = cg.json()
-            mapping = [
-                ('bitcoin', 'BTC/USD'),
-                ('ethereum', 'ETH/USD'),
-                ('pax-gold', 'មាស (XAU)'),
-            ]
-            for key, label in mapping:
-                if key in data:
+        if bn.status_code == 200:
+            label_map = {
+                'BTCUSDT': 'BTC/USD',
+                'ETHUSDT': 'ETH/USD',
+                'PAXGUSDT': 'មាស (XAU)',
+            }
+            for row in bn.json():
+                sym = row.get('symbol')
+                if sym in label_map:
+                    price = float(row.get('lastPrice', 0))
+                    change = float(row.get('priceChangePercent', 0))
                     items.append({
-                        'symbol': label,
-                        'price': f"${data[key]['usd']:,.2f}",
-                        'change': round(float(data[key].get('usd_24h_change') or 0), 2),
+                        'symbol': label_map[sym],
+                        'price': f'${price:,.2f}',
+                        'change': round(change, 2),
                     })
     except Exception:
         pass
 
+    # 2. Fallback to CoinGecko if Binance didn't return items
+    if not items:
+        try:
+            cg = requests.get(
+                'https://api.coingecko.com/api/v3/simple/price',
+                params={
+                    'ids': 'bitcoin,ethereum,pax-gold',
+                    'vs_currencies': 'usd',
+                    'include_24hr_change': 'true',
+                },
+                timeout=8,
+            )
+            if cg.status_code == 200:
+                data = cg.json()
+                for key, label in [
+                    ('bitcoin', 'BTC/USD'),
+                    ('ethereum', 'ETH/USD'),
+                    ('pax-gold', 'មាស (XAU)'),
+                ]:
+                    if key in data:
+                        items.append({
+                            'symbol': label,
+                            'price': f"${data[key]['usd']:,.2f}",
+                            'change': round(float(data[key].get('usd_24h_change') or 0), 2),
+                        })
+        except Exception:
+            pass
+
+    # 3. USD/KHR exchange rate
     try:
         fx = requests.get('https://open.er-api.com/v6/latest/USD', timeout=8)
         if fx.status_code == 200:
@@ -167,9 +196,11 @@ def _fetch_market_data() -> list[dict]:
     except Exception:
         pass
 
-    if items:
+    if len(items) >= 3:
         _MARKET_CACHE['ts'] = now
         _MARKET_CACHE['data'] = items
+    elif _MARKET_CACHE['data'] is not None:
+        return _MARKET_CACHE['data']  # type: ignore[return-value]
     return items
 
 

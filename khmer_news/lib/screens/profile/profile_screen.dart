@@ -26,47 +26,51 @@ class ProfileScreen extends StatelessWidget {
     final bookmarkCount = context.watch<BookmarkProvider>().bookmarks.length;
     final user = auth.user;
 
+    final hairlineColor = isDark
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.06);
+    final softSurface = isDark
+        ? Colors.white.withValues(alpha: 0.04)
+        : Colors.black.withValues(alpha: 0.03);
+
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 60,
+        toolbarHeight: 58,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: isDark
-            ? const Color(0xFF0E1117)
-            : AppColors.lightBackground,
+        backgroundColor:
+            isDark ? const Color(0xFF0E1117) : AppColors.lightBackground,
         title: const Text(
           AppStrings.profile,
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 22,
+            letterSpacing: -0.3,
+          ),
         ),
         actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : AppColors.lightBorder,
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CircleAvatar(
-                  radius: 4,
-                  backgroundColor: newsProvider.isOffline
-                      ? AppColors.warning
-                      : AppColors.success,
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: newsProvider.isOffline
+                        ? AppColors.warning
+                        : AppColors.success,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   newsProvider.isOffline ? 'ក្រៅបណ្តាញ' : 'អនឡាញ',
-                  style: theme.textTheme.labelSmall?.copyWith(
+                  style: TextStyle(
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -75,319 +79,381 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        padding: const EdgeInsets.fromLTRB(0, 6, 0, 100),
         children: [
-          // 1. Modern Profile / Guest Header Card with subtle decorative circles
-          ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: Stack(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [const Color(0xFF1D263B), const Color(0xFF121826)]
-                          : [AppColors.primary, const Color(0xFF254EDB)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.15),
-                    ),
-                  ),
-                  child: user != null
-                      ? Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 30,
-                              backgroundColor: Colors.white.withValues(alpha: 0.2),
-                              child: Text(
-                                user.displayName.isNotEmpty
-                                    ? user.displayName[0].toUpperCase()
-                                    : 'U',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    user.displayName,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    user.email,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.8),
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
+          // 1. Clean Editorial Profile / Guest Section
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: softSurface,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: user != null
+                ? Row(
+                    children: [
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [AppColors.primary, Color(0xFF3B6EF6)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          user.displayName.isNotEmpty
+                              ? user.displayName[0].toUpperCase()
+                              : 'U',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 22,
-                                  backgroundColor: Colors.white24,
-                                  child: Icon(
-                                    Icons.person_outline_rounded,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    'សួស្តី! អ្នកកំពុងប្រើជាភ្ញៀវ',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
                             Text(
-                              AppStrings.loginRequiredForBookmarks,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 13,
+                              user.displayName,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: AppColors.primary,
-                                    ),
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => const LoginScreen(),
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(
-                                      Icons.login_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text(AppStrings.login),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      side: BorderSide(
-                                        color: Colors.white.withValues(alpha: 0.5),
-                                      ),
-                                    ),
-                                    onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => const RegisterScreen(),
-                                        ),
-                                      );
-                                    },
-                                    child: const Text(AppStrings.register),
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(height: 2),
+                            Text(
+                              user.email,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
-                ),
-                Positioned(
-                  right: -24,
-                  top: -24,
-                  child: Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      shape: BoxShape.circle,
-                    ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(
+                                alpha: isDark ? 0.16 : 0.10,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.person_outline_rounded,
+                              size: 22,
+                              color: isDark
+                                  ? AppColors.primaryLight
+                                  : AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'សួស្តី! អ្នកកំពុងប្រើជាភ្ញៀវ',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  AppStrings.loginRequiredForBookmarks,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: 42,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginScreen(),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.login_rounded,
+                                  size: 17,
+                                ),
+                                label: const Text(
+                                  AppStrings.login,
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: SizedBox(
+                              height: 42,
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                  backgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.05),
+                                  foregroundColor: theme.colorScheme.onSurface,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const RegisterScreen(),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  AppStrings.register,
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // 2. Activity Stats Row
-          Row(
-            children: [
-              _StatCard(
-                icon: Icons.article_outlined,
-                value: '${newsProvider.articles.length}',
-                label: 'ព័ត៌មានថ្មី',
-              ),
-              const SizedBox(width: 10),
-              _StatCard(
-                icon: Icons.bookmark_border_rounded,
-                value: '$bookmarkCount',
-                label: 'បានរក្សាទុក',
-              ),
-              const SizedBox(width: 10),
-              _StatCard(
-                icon: Icons.rss_feed_rounded,
-                value: '${RssSources.sources.length}+',
-                label: 'ប្រភពផ្លូវការ',
-              ),
-            ],
           ),
 
           const SizedBox(height: 18),
 
-          // 3. Settings & New Features Card
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : AppColors.lightBorder,
-              ),
-            ),
-            child: Column(
+          // 2. Clean 3-Column Stats Strip (no boxed borders)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
               children: [
-                SwitchListTile(
-                  secondary: const _StyledIconBadge(
-                    icon: Icons.dark_mode_outlined,
-                  ),
-                  title: const Text(AppStrings.darkMode),
-                  subtitle: Text(
-                    themeProvider.isDarkMode ? 'បើកដំណើរការ' : 'បិទ',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  value: themeProvider.isDarkMode,
-                  onChanged: themeProvider.toggleTheme,
+                _StatItem(
+                  value: '${newsProvider.articles.length}',
+                  label: 'ព័ត៌មានថ្មី',
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const _StyledIconBadge(
-                    icon: Icons.support_agent_rounded,
-                  ),
-                  title: const Text('ទំនាក់ទំនងសារព័ត៌មាន'),
-                  subtitle: Text('${NewsOutlets.all.length} ស្ថាប័នព័ត៌មានផ្លូវការ'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _showOutletsDirectory(context),
+                Container(width: 1, height: 28, color: hairlineColor),
+                _StatItem(
+                  value: '$bookmarkCount',
+                  label: 'បានរក្សាទុក',
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const _StyledIconBadge(
-                    icon: Icons.sync_rounded,
-                  ),
-                  title: const Text('ធ្វើបច្ចុប្បន្នភាពទិន្នន័យថ្មី'),
-                  subtitle: const Text('ទាញយកព័ត៌មានថ្មីៗពីប្រភពទាំងអស់'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () async {
-                    await newsProvider.loadNews();
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('បានធ្វើបច្ចុប្បន្នភាពព័ត៌មានរួចរាល់'),
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const _StyledIconBadge(
-                    icon: Icons.share_outlined,
-                  ),
-                  title: const Text('ចែករំលែកកម្មវិធី'),
-                  subtitle: const Text('ណែនាំកម្មវិធីព័ត៌មានខ្មែរទៅកាន់មិត្តភក្តិ'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    SharePlus.instance.share(
-                      ShareParams(
-                        text:
-                            '${AppStrings.appName} — ${AppStrings.appSubtitle}',
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const _StyledIconBadge(
-                    icon: Icons.info_outline_rounded,
-                  ),
-                  title: const Text('អំពីកម្មវិធី'),
-                  subtitle: const Text('ព័ត៌មានខ្មែរ កំណែ 1.0.0'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    showAboutDialog(
-                      context: context,
-                      applicationName: AppStrings.appName,
-                      applicationVersion: '1.0.0',
-                      applicationIcon: const Icon(
-                        Icons.newspaper_rounded,
-                        size: 36,
-                        color: AppColors.primary,
-                      ),
-                      children: const [
-                        Text(
-                          'កម្មវិធីអានព័ត៌មានខ្មែរ ដែលប្រមូលព័ត៌មានពី RSS, Telegram និង YouTube ដោយប្រើប្រាស់ Gemini AI សង្ខេប និងបកប្រែជាភាសាខ្មែរ។',
-                        ),
-                      ],
-                    );
-                  },
+                Container(width: 1, height: 28, color: hairlineColor),
+                _StatItem(
+                  value: '${RssSources.sources.length}+',
+                  label: 'ប្រភពផ្លូវការ',
                 ),
               ],
             ),
           ),
 
-          if (user != null) ...[
-            const SizedBox(height: 12),
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: ListTile(
-                leading: const _StyledIconBadge(
-                  icon: Icons.logout_rounded,
-                  iconColor: AppColors.error,
-                ),
-                title: const Text(
-                  AppStrings.logout,
-                  style: TextStyle(
-                    color: AppColors.error,
-                    fontWeight: FontWeight.w600,
+          const SizedBox(height: 14),
+          Divider(height: 1, thickness: 1, color: hairlineColor),
+
+          // 3. Section Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                onTap: () async {
-                  await auth.signOut();
-                  if (context.mounted) {
-                    context.read<BookmarkProvider>().bindUser(null);
-                  }
-                },
+                const SizedBox(width: 8),
+                Text(
+                  'ការកំណត់ និងព័ត៌មាន',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 4. Clean Box-Free Settings List
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            secondary: const _SoftCircleIcon(icon: Icons.dark_mode_outlined),
+            title: const Text(
+              AppStrings.darkMode,
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
+            subtitle: Text(
+              themeProvider.isDarkMode ? 'បើកដំណើរការ' : 'បិទ',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
+            ),
+            value: themeProvider.isDarkMode,
+            onChanged: themeProvider.toggleTheme,
+          ),
+          Divider(height: 1, indent: 64, endIndent: 16, color: hairlineColor),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            leading: const _SoftCircleIcon(icon: Icons.support_agent_rounded),
+            title: const Text(
+              'ទំនាក់ទំនងសារព័ត៌មាន',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
+            subtitle: Text(
+              '${NewsOutlets.all.length} ស្ថាប័នព័ត៌មានផ្លូវការ',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            onTap: () => _showOutletsDirectory(context),
+          ),
+          Divider(height: 1, indent: 64, endIndent: 16, color: hairlineColor),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            leading: const _SoftCircleIcon(icon: Icons.sync_rounded),
+            title: const Text(
+              'ធ្វើបច្ចុប្បន្នភាពទិន្នន័យថ្មី',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
+            subtitle: Text(
+              'ទាញយកព័ត៌មានថ្មីៗពីប្រភពទាំងអស់',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            onTap: () async {
+              await newsProvider.loadNews();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('បានធ្វើបច្ចុប្បន្នភាពព័ត៌មានរួចរាល់'),
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, indent: 64, endIndent: 16, color: hairlineColor),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            leading: const _SoftCircleIcon(icon: Icons.share_outlined),
+            title: const Text(
+              'ចែករំលែកកម្មវិធី',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
+            subtitle: Text(
+              'ណែនាំកម្មវិធីព័ត៌មានខ្មែរទៅកាន់មិត្តភក្តិ',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            onTap: () {
+              SharePlus.instance.share(
+                ShareParams(
+                  text: '${AppStrings.appName} — ${AppStrings.appSubtitle}',
+                ),
+              );
+            },
+          ),
+          Divider(height: 1, indent: 64, endIndent: 16, color: hairlineColor),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            leading: const _SoftCircleIcon(icon: Icons.info_outline_rounded),
+            title: const Text(
+              'អំពីកម្មវិធី',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
+            subtitle: Text(
+              'ព័ត៌មានខ្មែរ កំណែ 1.0.0',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            onTap: () {
+              showAboutDialog(
+                context: context,
+                applicationName: AppStrings.appName,
+                applicationVersion: '1.0.0',
+                applicationIcon: const Icon(
+                  Icons.newspaper_rounded,
+                  size: 36,
+                  color: AppColors.primary,
+                ),
+                children: const [
+                  Text(
+                    'កម្មវិធីអានព័ត៌មានខ្មែរ ដែលប្រមូលព័ត៌មានពី RSS, Telegram និង YouTube ដោយប្រើប្រាស់ Gemini AI សង្ខេប និងបកប្រែជាភាសាខ្មែរ។',
+                  ),
+                ],
+              );
+            },
+          ),
+
+          if (user != null) ...[
+            Divider(height: 1, indent: 64, endIndent: 16, color: hairlineColor),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              leading: const _SoftCircleIcon(
+                icon: Icons.logout_rounded,
+                iconColor: AppColors.error,
+              ),
+              title: const Text(
+                AppStrings.logout,
+                style: TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                ),
+              ),
+              onTap: () async {
+                await auth.signOut();
+                if (context.mounted) {
+                  context.read<BookmarkProvider>().bindUser(null);
+                }
+              },
             ),
           ],
         ],
@@ -443,13 +509,11 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  final IconData icon;
+class _StatItem extends StatelessWidget {
   final String value;
   final String label;
 
-  const _StatCard({
-    required this.icon,
+  const _StatItem({
     required this.value,
     required this.label,
   });
@@ -457,91 +521,60 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        decoration: BoxDecoration(
-          color: theme.cardTheme.color ?? theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.07)
-                : AppColors.lightBorder,
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
           ),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : AppColors.lightBackground,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : AppColors.lightBorder,
-                ),
-              ),
-              child: Icon(icon, color: theme.colorScheme.onSurface, size: 20),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 11.5,
             ),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _StyledIconBadge extends StatelessWidget {
+class _SoftCircleIcon extends StatelessWidget {
   final IconData icon;
   final Color? iconColor;
 
-  const _StyledIconBadge({required this.icon, this.iconColor});
+  const _SoftCircleIcon({required this.icon, this.iconColor});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final tint = iconColor ??
+        (isDark ? Colors.white.withValues(alpha: 0.85) : AppColors.primary);
 
     return Container(
-      width: 38,
-      height: 38,
+      width: 36,
+      height: 36,
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.07)
-            : AppColors.lightBackground,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : AppColors.lightBorder,
-        ),
+        color: iconColor != null
+            ? iconColor!.withValues(alpha: 0.12)
+            : (isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : AppColors.primary.withValues(alpha: 0.08)),
+        shape: BoxShape.circle,
       ),
       child: Icon(
         icon,
-        color: iconColor ?? theme.colorScheme.onSurface,
-        size: 20,
+        color: tint,
+        size: 18,
       ),
     );
   }

@@ -870,7 +870,7 @@ class _MarketTickerStripState extends State<_MarketTickerStrip> {
           .timeout(const Duration(seconds: 6));
       if (resp.statusCode == 200 && mounted) {
         final list = jsonDecode(utf8.decode(resp.bodyBytes)) as List<dynamic>;
-        if (list.isNotEmpty) {
+        if (list.length >= 3) {
           setState(() {
             _quotes = list.cast<Map<String, dynamic>>();
             _lastUpdated = DateTime.now();

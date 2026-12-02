@@ -42,6 +42,14 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
     }
   }
 
+  void _openArticle(BuildContext context, dynamic article) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ArticleDetailScreen(article: article),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -54,91 +62,75 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
       'ទាំងអស់',
       ...{for (final a in bookmarks) a.category},
     ];
-    final filtered = _selectedFilter == 'ទាំងអស់'
+    final activeFilter =
+        categories.contains(_selectedFilter) ? _selectedFilter : 'ទាំងអស់';
+    final filtered = activeFilter == 'ទាំងអស់'
         ? bookmarks
-        : bookmarks.where((a) => a.category == _selectedFilter).toList();
+        : bookmarks.where((a) => a.category == activeFilter).toList();
+
+    final hairlineColor = isDark
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.06);
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 60,
+        toolbarHeight: 58,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: isDark
-            ? const Color(0xFF0E1117)
-            : AppColors.lightBackground,
-        title: Row(
-          children: [
-            const Text(
-              AppStrings.bookmarks,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-            ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.10)
-                      : AppColors.lightBorder,
-                ),
-              ),
-              child: Text(
-                '${bookmarks.length} អត្ថបទ',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
+        backgroundColor:
+            isDark ? const Color(0xFF0E1117) : AppColors.lightBackground,
+        title: const Text(
+          AppStrings.bookmarks,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 22,
+            letterSpacing: -0.3,
+          ),
         ),
         actions: [
+          Padding(
+            padding: EdgeInsets.only(right: bookmarks.isNotEmpty ? 4 : 16),
+            child: Center(
+              child: Text(
+                '${bookmarks.length} អត្ថបទ',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
           if (bookmarks.isNotEmpty)
             IconButton(
-              tooltip: 'លុបទាំងអស់',
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const Icon(Icons.delete_sweep_outlined, size: 22),
+              tooltip: 'សម្អាតទាំងអស់',
               onPressed: () => _confirmClearAll(context),
             ),
         ],
       ),
       body: bookmarks.isEmpty
           ? ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 28,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.04)
-                        : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : AppColors.lightBorder,
-                    ),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 28, 28, 26),
                   child: Column(
                     children: [
                       Container(
-                        width: 68,
-                        height: 68,
+                        width: 56,
+                        height: 56,
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.12),
+                          color: AppColors.primary.withValues(
+                            alpha: isDark ? 0.14 : 0.08,
+                          ),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           Icons.bookmarks_outlined,
-                          size: 32,
+                          size: 26,
                           color: isDark
-                              ? const Color(0xFF93C5FD)
+                              ? AppColors.primaryLight
                               : AppColors.primary,
                         ),
                       ),
@@ -146,7 +138,7 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
                       Text(
                         AppStrings.noBookmarks,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -162,26 +154,34 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
                     ],
                   ),
                 ),
+                Divider(height: 1, thickness: 1, color: hairlineColor),
                 if (suggested.isNotEmpty) ...[
-                  const SizedBox(height: 22),
-                  Text(
-                    'ព័ត៌មានណែនាំសម្រាប់អ្នក',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'ព័ត៌មានណែនាំសម្រាប់អ្នក',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
                   ...suggested.map(
                     (article) => NewsCard(
                       article: article,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ArticleDetailScreen(article: article),
-                          ),
-                        );
-                      },
+                      onTap: () => _openArticle(context, article),
                     ),
                   ),
                 ],
@@ -190,55 +190,54 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
           : Column(
               children: [
                 if (categories.length > 2)
-                  SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
+                  Container(
+                    height: 40,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: hairlineColor, width: 1),
                       ),
+                    ),
+                    child: ListView.separated(
                       scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: categories.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      separatorBuilder: (_, _) => const SizedBox(width: 20),
                       itemBuilder: (context, index) {
                         final cat = categories[index];
-                        final isSelected = cat == _selectedFilter;
+                        final isSelected = cat == activeFilter;
                         return GestureDetector(
                           onTap: () => setState(() => _selectedFilter = cat),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.06)
-                                      : AppColors.lightSurface),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: isSelected
-                                    ? Colors.transparent
-                                    : (isDark
-                                        ? Colors.white.withValues(alpha: 0.08)
-                                        : AppColors.lightBorder),
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                cat,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : theme.colorScheme.onSurfaceVariant,
+                          behavior: HitTestBehavior.opaque,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  cat,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? (isDark
+                                            ? Colors.white
+                                            : AppColors.primary)
+                                        : theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                height: 2.5,
+                                width: isSelected ? 22 : 0,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ],
                           ),
                         );
                       },
@@ -284,14 +283,7 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
                         },
                         child: NewsCard(
                           article: article,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ArticleDetailScreen(article: article),
-                              ),
-                            );
-                          },
+                          onTap: () => _openArticle(context, article),
                         ),
                       );
                     },

@@ -16,22 +16,37 @@ class NewsProvider extends ChangeNotifier {
     _preloadCache();
   }
 
+  bool _isVideoArticle(Article a) {
+    final link = a.link.toLowerCase();
+    return link.contains('youtube.com') ||
+        link.contains('youtu.be') ||
+        a.source.toLowerCase().contains('youtube');
+  }
+
   Future<void> _preloadCache() async {
     final cached = await _cacheService.loadArticles(_selectedCategory);
     if (cached.isNotEmpty && _articles.isEmpty) {
       _articles = cached;
-      notifyListeners();
     }
+    final cachedVideos = await _cacheService.loadArticles('វីដេអូ');
+    if (cachedVideos.isNotEmpty) {
+      _videos = cachedVideos;
+    } else if (_videos.isEmpty) {
+      _videos = _cacheService.offlineFallbackArticles('វីដេអូ');
+    }
+    notifyListeners();
   }
 
   String _selectedCategory = RssSources.categories.first;
   List<Article> _articles = [];
+  List<Article> _videos = [];
   bool _isLoading = false;
   bool _isOffline = false;
   String? _errorMessage;
 
   String get selectedCategory => _selectedCategory;
   List<Article> get articles => _articles;
+  List<Article> get videos => _videos;
   bool get isLoading => _isLoading;
   bool get isOffline => _isOffline;
   String? get errorMessage => _errorMessage;
@@ -60,6 +75,12 @@ class NewsProvider extends ChangeNotifier {
         _articles = fetched;
         _isOffline = false;
         await _cacheService.saveArticles(_selectedCategory, fetched);
+
+        final fetchedVideos = fetched.where(_isVideoArticle).toList();
+        if (fetchedVideos.isNotEmpty) {
+          _videos = fetchedVideos;
+          await _cacheService.saveArticles('វីដេអូ', fetchedVideos);
+        }
       } else {
         await _loadOfflineData();
       }
