@@ -1,13 +1,17 @@
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import mimetypes
 import os
+import secrets
 import threading
 import time
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 import requests
 import schedule
 
@@ -93,6 +97,56 @@ def run_pipeline(settings: Settings, dry_run: bool = False) -> list[dict]:
 _LATEST_ARTICLES: list[dict] = []
 _ARTICLES_LOCK = threading.Lock()
 _LOGO_CACHE: dict[str, tuple[bytes, str]] = {}
+_USERS_CACHE_FILE = os.path.join(_BASE_DIR, 'users_cache.json')
+_USERS_LOCK = threading.Lock()
+_OAUTH_STATES: dict[str, tuple[str, float]] = {}
+
+
+def _load_users() -> dict[str, dict]:
+    try:
+        if os.path.exists(_USERS_CACHE_FILE):
+            with open(_USERS_CACHE_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception as exc:
+        logger.warning('[UsersCache] Failed to load: %s', exc)
+    return {}
+
+
+def _save_users(users: dict[str, dict]) -> None:
+    try:
+        with open(_USERS_CACHE_FILE, 'w', encoding='utf-8') as f:
+            json.dump(users, f, ensure_ascii=False, indent=2)
+    except Exception as exc:
+        logger.warning('[UsersCache] Failed to save: %s', exc)
+
+
+def _hash_password(password: str, salt_hex: str | None = None) -> tuple[str, str]:
+    salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 120_000)
+    return salt.hex(), dk.hex()
+
+
+def _google_config() -> tuple[str, str, str, str]:
+    app_url = os.getenv('APP_URL', 'https://net-tgrv.onrender.com').strip().rstrip('/')
+    client_id = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+    client_secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+    raw_redirect = os.getenv('GOOGLE_REDIRECT_URI', '').strip()
+    if raw_redirect:
+        redirect_uri = raw_redirect.replace('${APP_URL}', app_url)
+    else:
+        redirect_uri = f'{app_url}/auth/google/callback'
+    return app_url, client_id, client_secret, redirect_uri
+
+
+def _sanitize_origin(origin: str, fallback: str) -> str:
+    origin = (origin or '').strip().rstrip('/')
+    if origin.startswith('http://localhost:') or origin.startswith('http://127.0.0.1:'):
+        return origin
+    if origin == fallback or origin.endswith('.onrender.com'):
+        return origin
+    return fallback
 _MARKET_CACHE: dict[str, object] = {'ts': 0.0, 'data': None}
 _CACHE_FILE = os.path.join(os.path.dirname(__file__), 'articles_cache.json')
 _WEB_DIR = os.path.join(os.path.dirname(__file__), 'web_app')
@@ -237,15 +291,204 @@ def _fetch_logo_bytes(domain: str) -> tuple[bytes, str] | None:
 def _start_api_server(port: int | None = None) -> None:
     bind_port = port or int(os.getenv('PORT', '8000'))
     class ArticlesHandler(BaseHTTPRequestHandler):
+        def _send_json(self, status: int, payload: object) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+            self.send_response(status)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+            self.end_headers()
+
         def do_HEAD(self):
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Access-Control-Allow-Origin', '*')
             self.end_headers()
 
+        def do_POST(self):
+            parsed = urlparse(self.path)
+            if parsed.path not in ('/auth/register', '/auth/login'):
+                self._send_json(404, {'error': 'Not found'})
+                return
+
+            length = int(self.headers.get('Content-Length', '0') or '0')
+            raw = self.rfile.read(min(length, 65536))
+            try:
+                data = json.loads(raw.decode('utf-8'))
+            except Exception:
+                self._send_json(400, {'error': 'ទិន្នន័យមិនត្រឹមត្រូវ'})
+                return
+
+            email = str(data.get('email', '')).strip().lower()
+            password = str(data.get('password', ''))
+            display_name = str(data.get('displayName', '')).strip()
+
+            if '@' not in email or len(password) < 6:
+                self._send_json(
+                    400,
+                    {'error': 'សូមបញ្ចូលអ៊ីមែល និងពាក្យសម្ងាត់យ៉ាងតិច ៦ តួអក្សរ'},
+                )
+                return
+
+            with _USERS_LOCK:
+                users = _load_users()
+                existing = users.get(email)
+
+                if parsed.path == '/auth/register':
+                    if existing:
+                        self._send_json(409, {'error': 'អ៊ីមែលនេះមានគណនីរួចហើយ'})
+                        return
+                    salt_hex, hash_hex = _hash_password(password)
+                    uid = f'usr_{hashlib.sha256(email.encode()).hexdigest()[:16]}'
+                    name = display_name or email.split('@')[0]
+                    users[email] = {
+                        'uid': uid,
+                        'email': email,
+                        'displayName': name,
+                        'photoUrl': None,
+                        'salt': salt_hex,
+                        'passwordHash': hash_hex,
+                        'provider': 'password',
+                    }
+                    _save_users(users)
+                    self._send_json(
+                        200,
+                        {
+                            'uid': uid,
+                            'email': email,
+                            'displayName': name,
+                            'photoUrl': None,
+                        },
+                    )
+                    return
+
+                # /auth/login
+                if not existing or not existing.get('salt'):
+                    self._send_json(401, {'error': 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ'})
+                    return
+                _, check_hex = _hash_password(password, existing['salt'])
+                if not hmac.compare_digest(check_hex, existing.get('passwordHash', '')):
+                    self._send_json(401, {'error': 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ'})
+                    return
+                self._send_json(
+                    200,
+                    {
+                        'uid': existing['uid'],
+                        'email': existing['email'],
+                        'displayName': existing['displayName'],
+                        'photoUrl': existing.get('photoUrl'),
+                    },
+                )
+                return
+
         def do_GET(self):
             parsed = urlparse(self.path)
             params = parse_qs(parsed.query)
+
+            if parsed.path == '/auth/google/login':
+                app_url, client_id, _, redirect_uri = _google_config()
+                if not client_id:
+                    self._send_json(500, {'error': 'GOOGLE_CLIENT_ID not configured'})
+                    return
+                origin = _sanitize_origin(params.get('origin', [''])[0], app_url)
+                state = secrets.token_urlsafe(24)
+                now = time.time()
+                # Prune expired states
+                for k in [k for k, (_, ts) in _OAUTH_STATES.items() if now - ts > 600]:
+                    _OAUTH_STATES.pop(k, None)
+                _OAUTH_STATES[state] = (origin, now)
+
+                query = urlencode({
+                    'client_id': client_id,
+                    'redirect_uri': redirect_uri,
+                    'response_type': 'code',
+                    'scope': 'openid email profile',
+                    'access_type': 'online',
+                    'prompt': 'select_account',
+                    'state': state,
+                })
+                self.send_response(302)
+                self.send_header('Location', f'https://accounts.google.com/o/oauth2/v2/auth?{query}')
+                self.end_headers()
+                return
+
+            if parsed.path == '/auth/google/callback':
+                app_url, client_id, client_secret, redirect_uri = _google_config()
+                state = params.get('state', [''])[0]
+                code = params.get('code', [''])[0]
+                entry = _OAUTH_STATES.pop(state, None)
+                origin = entry[0] if entry else app_url
+
+                if not code or not client_id or not client_secret:
+                    self.send_response(302)
+                    self.send_header('Location', f'{origin}/#google_error=missing_code')
+                    self.end_headers()
+                    return
+
+                try:
+                    token_resp = requests.post(
+                        'https://oauth2.googleapis.com/token',
+                        data={
+                            'code': code,
+                            'client_id': client_id,
+                            'client_secret': client_secret,
+                            'redirect_uri': redirect_uri,
+                            'grant_type': 'authorization_code',
+                        },
+                        timeout=15,
+                    )
+                    token_resp.raise_for_status()
+                    access_token = token_resp.json().get('access_token', '')
+                    user_resp = requests.get(
+                        'https://www.googleapis.com/oauth2/v3/userinfo',
+                        headers={'Authorization': f'Bearer {access_token}'},
+                        timeout=15,
+                    )
+                    user_resp.raise_for_status()
+                    info = user_resp.json()
+                    email = str(info.get('email', '')).strip().lower()
+                    name = str(info.get('name', '') or email.split('@')[0]).strip()
+                    photo = info.get('picture')
+                    uid = f"google_{info.get('sub', '')}"
+
+                    with _USERS_LOCK:
+                        users = _load_users()
+                        users[email] = {
+                            'uid': uid,
+                            'email': email,
+                            'displayName': name,
+                            'photoUrl': photo,
+                            'provider': 'google',
+                        }
+                        _save_users(users)
+
+                    profile_json = json.dumps({
+                        'uid': uid,
+                        'email': email,
+                        'displayName': name,
+                        'photoUrl': photo,
+                    }, ensure_ascii=False).encode('utf-8')
+                    encoded = base64.urlsafe_b64encode(profile_json).decode('ascii').rstrip('=')
+                    self.send_response(302)
+                    self.send_header('Location', f'{origin}/#google_auth={encoded}')
+                    self.end_headers()
+                    return
+                except Exception as exc:
+                    logger.warning('[GoogleOAuth] Callback failed: %s', exc)
+                    self.send_response(302)
+                    self.send_header('Location', f'{origin}/#google_error=oauth_failed')
+                    self.end_headers()
+                    return
 
             if parsed.path == '/health':
                 with _ARTICLES_LOCK:

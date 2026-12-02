@@ -5,6 +5,7 @@ import '../core/constants/app_strings.dart';
 import '../providers/auth_provider.dart';
 import '../providers/bookmark_provider.dart';
 import '../providers/news_provider.dart';
+import 'auth/login_screen.dart';
 import 'home/home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -26,9 +27,8 @@ class _SplashScreenState extends State<SplashScreen> {
     final authProvider = context.read<AuthProvider>();
     final bookmarkProvider = context.read<BookmarkProvider>();
 
-    bookmarkProvider.bindUser(authProvider.user?.uid);
-
     await Future.wait([
+      authProvider.ensureRestored(),
       newsProvider.loadNews().timeout(
         const Duration(seconds: 2),
         onTimeout: () {},
@@ -36,9 +36,15 @@ class _SplashScreenState extends State<SplashScreen> {
       Future.delayed(const Duration(milliseconds: 900)),
     ]);
 
+    bookmarkProvider.bindUser(authProvider.user?.uid);
+
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      MaterialPageRoute(
+        builder: (_) => authProvider.isAuthenticated
+            ? const HomeScreen()
+            : const LoginScreen(isGate: true),
+      ),
     );
   }
 

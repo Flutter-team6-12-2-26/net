@@ -14,10 +14,26 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({AuthService? authService})
       : _authService = authService ?? AuthService() {
     _user = _authService.currentUser;
-    _authSub = _authService.authStateChanges.listen((profile) {
-      _user = profile;
+    _restoreIfNeeded();
+    if (_authService.isFirebaseReady) {
+      _authSub = _authService.authStateChanges.listen((profile) {
+        _user = profile;
+        notifyListeners();
+      });
+    }
+  }
+
+  Future<void> _restoreIfNeeded() async {
+    if (_user != null || _authService.isFirebaseReady) return;
+    final restored = await _authService.restoreLocalSession();
+    if (restored != null) {
+      _user = restored;
       notifyListeners();
-    });
+    }
+  }
+
+  Future<void> ensureRestored() async {
+    await _restoreIfNeeded();
   }
 
   UserProfile? get user => _user;
@@ -45,6 +61,14 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
+  Future<bool> signInWithGoogle() async {
+    return _runAuthAction(() => _authService.signInWithGoogle());
+  }
+
+  Future<void> resetPassword(String email) async {
+    await _authService.resetPassword(email);
+  }
+
   Future<void> signOut() async {
     await _authService.signOut();
     _user = null;
@@ -58,9 +82,9 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       _user = await action();
-      return true;
+      return _user != null;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceFirst('Bad state: ', '');
       return false;
     } finally {
       _isLoading = false;

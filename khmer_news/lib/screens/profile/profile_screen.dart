@@ -10,7 +10,6 @@ import '../../providers/bookmark_provider.dart';
 import '../../providers/news_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../auth/login_screen.dart';
-import '../auth/register_screen.dart';
 import '../detail/outlet_detail_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -392,7 +391,9 @@ class ProfileScreen extends StatelessWidget {
                                 onPressed: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (_) => const RegisterScreen(),
+                                      builder: (_) => const LoginScreen(
+                                        initialRegisterMode: true,
+                                      ),
                                     ),
                                   );
                                 },
@@ -563,9 +564,14 @@ class ProfileScreen extends StatelessWidget {
                     subtitle: 'ចាកចេញពីគណនីបច្ចុប្បន្ន',
                     onTap: () async {
                       await auth.signOut();
-                      if (context.mounted) {
-                        context.read<BookmarkProvider>().bindUser(null);
-                      }
+                      if (!context.mounted) return;
+                      context.read<BookmarkProvider>().bindUser(null);
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(
+                          builder: (_) => const LoginScreen(isGate: true),
+                        ),
+                        (_) => false,
+                      );
                     },
                   ),
                 ],
