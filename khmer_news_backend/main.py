@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
+import os
 import threading
 import time
 from urllib.parse import parse_qs, urlparse
@@ -167,7 +168,8 @@ def _fetch_logo_bytes(domain: str) -> tuple[bytes, str] | None:
     return None
 
 
-def _start_api_server(port: int = 8000) -> None:
+def _start_api_server(port: int | None = None) -> None:
+    bind_port = port or int(os.getenv('PORT', '8000'))
     class ArticlesHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             parsed = urlparse(self.path)
@@ -224,21 +226,18 @@ def _start_api_server(port: int = 8000) -> None:
         def log_message(self, format, *args):
             return
 
-    server = ThreadingHTTPServer(('127.0.0.1', port), ArticlesHandler)
+    server = ThreadingHTTPServer(('0.0.0.0', bind_port), ArticlesHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    logger.info('Local API server listening on http://127.0.0.1:%d/articles', port)
+    logger.info('API server listening on http://0.0.0.0:%d/articles', bind_port)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description='Khmer News Multi-Agent Backend')
     parser.add_argument('--loop', action='store_true', help='Run on a recurring schedule')
     parser.add_argument('--dry-run', action='store_true', help='Collect & process without writing to Firestore')
-    parser.add_argument('--serve', action='store_true', help='Start local CORS API server on port 8000 for Flutter Web/App')
+    parser.add_argument('--serve', action='store_true', help='Start CORS API server for Flutter Web/App')
     args = parser.parse_args()
-
-    if args.serve:
-        _start_api_server(8000)
 
     settings = Settings()
 
@@ -248,7 +247,11 @@ def main() -> None:
             _LATEST_ARTICLES.clear()
             _LATEST_ARTICLES.extend(articles)
 
-    _job()
+    if args.serve:
+        _start_api_server()
+        threading.Thread(target=_job, daemon=True).start()
+    else:
+        _job()
 
     if args.loop or args.serve:
         interval = settings.fetch_interval_minutes
