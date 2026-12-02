@@ -84,6 +84,30 @@ _LATEST_ARTICLES: list[dict] = []
 _ARTICLES_LOCK = threading.Lock()
 _LOGO_CACHE: dict[str, tuple[bytes, str]] = {}
 _MARKET_CACHE: dict[str, object] = {'ts': 0.0, 'data': None}
+_CACHE_FILE = os.path.join(os.path.dirname(__file__), 'articles_cache.json')
+
+
+def _load_cached_articles() -> None:
+    if not os.path.exists(_CACHE_FILE):
+        return
+    try:
+        with open(_CACHE_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        if isinstance(data, list) and data:
+            with _ARTICLES_LOCK:
+                _LATEST_ARTICLES.clear()
+                _LATEST_ARTICLES.extend(data)
+            logger.info('Loaded %d cached articles from disk.', len(data))
+    except Exception:
+        pass
+
+
+def _save_cached_articles(articles: list[dict]) -> None:
+    try:
+        with open(_CACHE_FILE, 'w', encoding='utf-8') as f:
+            json.dump(articles, f, ensure_ascii=False)
+    except Exception:
+        pass
 
 
 def _fetch_market_data() -> list[dict]:
@@ -261,10 +285,13 @@ def main() -> None:
 
     def _job():
         articles = run_pipeline(settings, dry_run=args.dry_run)
-        with _ARTICLES_LOCK:
-            _LATEST_ARTICLES.clear()
-            _LATEST_ARTICLES.extend(articles)
+        if articles:
+            with _ARTICLES_LOCK:
+                _LATEST_ARTICLES.clear()
+                _LATEST_ARTICLES.extend(articles)
+            _save_cached_articles(articles)
 
+    _load_cached_articles()
     should_serve = args.serve or bool(os.getenv('PORT'))
 
     if should_serve:
