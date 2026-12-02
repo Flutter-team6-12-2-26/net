@@ -171,9 +171,27 @@ def _fetch_logo_bytes(domain: str) -> tuple[bytes, str] | None:
 def _start_api_server(port: int | None = None) -> None:
     bind_port = port or int(os.getenv('PORT', '8000'))
     class ArticlesHandler(BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+
         def do_GET(self):
             parsed = urlparse(self.path)
             params = parse_qs(parsed.query)
+
+            if parsed.path in ('/', '/health'):
+                with _ARTICLES_LOCK:
+                    count = len(_LATEST_ARTICLES)
+                body = json.dumps({'status': 'ok', 'articles': count}).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
 
             if parsed.path == '/market':
                 body = json.dumps(_fetch_market_data(), ensure_ascii=False).encode('utf-8')
@@ -247,13 +265,15 @@ def main() -> None:
             _LATEST_ARTICLES.clear()
             _LATEST_ARTICLES.extend(articles)
 
-    if args.serve:
+    should_serve = args.serve or bool(os.getenv('PORT'))
+
+    if should_serve:
         _start_api_server()
         threading.Thread(target=_job, daemon=True).start()
     else:
         _job()
 
-    if args.loop or args.serve:
+    if args.loop or should_serve:
         interval = settings.fetch_interval_minutes
         logger.info('Scheduler started: running every %d minutes.', interval)
         schedule.every(interval).minutes.do(_job)
