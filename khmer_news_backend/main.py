@@ -64,7 +64,16 @@ def run_pipeline(settings: Settings, dry_run: bool = False) -> list[dict]:
         api_key=settings.gemini_api_key,
         model=settings.gemini_model,
     )
-    processed = gemini.process_all(unique_items)
+
+    def _on_batch(partial: list[dict]) -> None:
+        if not dry_run:
+            return
+        with _ARTICLES_LOCK:
+            if len(partial) > len(_LATEST_ARTICLES) or len(_LATEST_ARTICLES) == 0:
+                _LATEST_ARTICLES.clear()
+                _LATEST_ARTICLES.extend(partial)
+
+    processed = gemini.process_all(unique_items, on_batch=_on_batch)
 
     logger.info('Processed %d valid articles', len(processed))
 

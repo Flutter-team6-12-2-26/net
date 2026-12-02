@@ -31,19 +31,25 @@ class GeminiProcessorAgent:
             else None
         )
 
-    def process_all(self, items: list[RawNewsItem]) -> list[dict]:
+    def process_all(self, items: list[RawNewsItem], on_batch=None) -> list[dict]:
         """Processes items in batches to stay well within Free Tier RPM limits."""
         if not items:
             return []
         if self._client is None:
-            return [self._fallback_article(item) for item in items]
+            out = [self._fallback_article(item) for item in items]
+            if on_batch:
+                on_batch(out)
+            return out
 
         results: list[dict] = []
         for i in range(0, len(items), self.batch_size):
             batch = items[i : i + self.batch_size]
             if i > 0:
                 time.sleep(self.delay_seconds)
-            results.extend(self._process_batch(batch))
+            processed_batch = self._process_batch(batch)
+            results.extend(processed_batch)
+            if on_batch:
+                on_batch(list(results))
         return results
 
     def _process_batch(self, batch: list[RawNewsItem]) -> list[dict]:
