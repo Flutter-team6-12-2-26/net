@@ -1,0 +1,263 @@
+import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import logging
+import threading
+import time
+from urllib.parse import parse_qs, urlparse
+import requests
+import schedule
+
+from agents import (
+    BaseCollector,
+    FirestorePublisherAgent,
+    GeminiProcessorAgent,
+    RawNewsItem,
+    RssCollectorAgent,
+    TelegramCollectorAgent,
+    YouTubeCollectorAgent,
+)
+from config import Settings
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(message)s',
+)
+logger = logging.getLogger(__name__)
+
+
+def run_pipeline(settings: Settings, dry_run: bool = False) -> list[dict]:
+    collectors: list[BaseCollector] = [
+        RssCollectorAgent(settings.rss_sources),
+        TelegramCollectorAgent(settings.telegram_channels),
+        YouTubeCollectorAgent(
+            settings.youtube_channel_ids,
+            api_key=settings.youtube_api_key,
+        ),
+    ]
+
+    # 1. Parallel collection from RSS, Telegram, and YouTube
+    raw_items: list[RawNewsItem] = []
+    with ThreadPoolExecutor(max_workers=len(collectors)) as pool:
+        futures = {pool.submit(c.collect): c.name for c in collectors}
+        for future in as_completed(futures):
+            name = futures[future]
+            try:
+                batch = future.result()
+                logger.info('[%s] Collected %d items', name, len(batch))
+                raw_items.extend(batch)
+            except Exception as exc:
+                logger.error('[%s] Collector failed: %s', name, exc)
+
+    # 2. Deduplicate by item_id
+    unique_map: dict[str, RawNewsItem] = {}
+    for item in raw_items:
+        if item.title and item.item_id not in unique_map:
+            unique_map[item.item_id] = item
+    unique_items = list(unique_map.values())
+    logger.info('Deduplicated: %d -> %d items', len(raw_items), len(unique_items))
+
+    # 3. AI Filter, Summarize & Classify via Gemini (batched for Free Tier safety)
+    gemini = GeminiProcessorAgent(
+        api_key=settings.gemini_api_key,
+        model=settings.gemini_model,
+    )
+    processed = gemini.process_all(unique_items)
+
+    logger.info('Processed %d valid articles', len(processed))
+
+    # 4. Publish to Firestore
+    if dry_run:
+        logger.info('[Dry Run] Skipping Firestore publish.')
+        for sample in processed[:5]:
+            logger.info(' - [%s] %s (%s)', sample['category'], sample['title'], sample['source'])
+        return processed
+
+    publisher = FirestorePublisherAgent(settings.firebase_credentials_path)
+    publisher.publish(processed)
+    return processed
+
+
+_LATEST_ARTICLES: list[dict] = []
+_ARTICLES_LOCK = threading.Lock()
+_LOGO_CACHE: dict[str, tuple[bytes, str]] = {}
+_MARKET_CACHE: dict[str, object] = {'ts': 0.0, 'data': None}
+
+
+def _fetch_market_data() -> list[dict]:
+    now = time.time()
+    if _MARKET_CACHE['data'] is not None and now - float(_MARKET_CACHE['ts']) < 300:
+        return _MARKET_CACHE['data']  # type: ignore[return-value]
+
+    items: list[dict] = []
+    try:
+        cg = requests.get(
+            'https://api.coingecko.com/api/v3/simple/price',
+            params={
+                'ids': 'bitcoin,ethereum,pax-gold',
+                'vs_currencies': 'usd',
+                'include_24hr_change': 'true',
+            },
+            timeout=8,
+        )
+        if cg.status_code == 200:
+            data = cg.json()
+            mapping = [
+                ('bitcoin', 'BTC/USD'),
+                ('ethereum', 'ETH/USD'),
+                ('pax-gold', 'មាស (XAU)'),
+            ]
+            for key, label in mapping:
+                if key in data:
+                    items.append({
+                        'symbol': label,
+                        'price': f"${data[key]['usd']:,.2f}",
+                        'change': round(float(data[key].get('usd_24h_change') or 0), 2),
+                    })
+    except Exception:
+        pass
+
+    try:
+        fx = requests.get('https://open.er-api.com/v6/latest/USD', timeout=8)
+        if fx.status_code == 200:
+            khr = fx.json().get('rates', {}).get('KHR')
+            if khr:
+                items.append({
+                    'symbol': 'USD/KHR',
+                    'price': f'{float(khr):,.0f} ៛',
+                    'change': 0.0,
+                })
+    except Exception:
+        pass
+
+    if items:
+        _MARKET_CACHE['ts'] = now
+        _MARKET_CACHE['data'] = items
+    return items
+
+
+def _fetch_logo_bytes(domain: str) -> tuple[bytes, str] | None:
+    if domain in _LOGO_CACHE:
+        return _LOGO_CACHE[domain]
+
+    urls = [
+        f'https://logo.clearbit.com/{domain}?size=256',
+        f'https://{domain}/apple-touch-icon.png',
+        f'https://www.google.com/s2/favicons?domain={domain}&sz=256',
+        f'https://icons.duckduckgo.com/ip3/{domain}.ico',
+    ]
+    for url in urls:
+        try:
+            resp = requests.get(
+                url,
+                headers={'User-Agent': 'Mozilla/5.0'},
+                timeout=8,
+            )
+            ctype = resp.headers.get('Content-Type', '')
+            if (
+                resp.status_code == 200
+                and len(resp.content) > 400
+                and ctype.startswith('image/')
+            ):
+                _LOGO_CACHE[domain] = (resp.content, ctype)
+                return _LOGO_CACHE[domain]
+        except Exception:
+            continue
+    return None
+
+
+def _start_api_server(port: int = 8000) -> None:
+    class ArticlesHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            parsed = urlparse(self.path)
+            params = parse_qs(parsed.query)
+
+            if parsed.path == '/market':
+                body = json.dumps(_fetch_market_data(), ensure_ascii=False).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if parsed.path == '/logo':
+                domain = params.get('domain', [''])[0].strip()
+                logo = _fetch_logo_bytes(domain) if domain else None
+                if logo is None:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                data, ctype = logo
+                self.send_response(200)
+                self.send_header('Content-Type', ctype)
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.send_header('Cache-Control', 'public, max-age=86400')
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+
+            if parsed.path != '/articles':
+                self.send_response(404)
+                self.end_headers()
+                return
+
+            category = params.get('category', ['ទាំងអស់'])[0]
+
+            with _ARTICLES_LOCK:
+                items = list(_LATEST_ARTICLES)
+
+            if category and category != 'ទាំងអស់':
+                items = [a for a in items if a.get('category') == category]
+
+            body = json.dumps(items, ensure_ascii=False).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    server = ThreadingHTTPServer(('127.0.0.1', port), ArticlesHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    logger.info('Local API server listening on http://127.0.0.1:%d/articles', port)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description='Khmer News Multi-Agent Backend')
+    parser.add_argument('--loop', action='store_true', help='Run on a recurring schedule')
+    parser.add_argument('--dry-run', action='store_true', help='Collect & process without writing to Firestore')
+    parser.add_argument('--serve', action='store_true', help='Start local CORS API server on port 8000 for Flutter Web/App')
+    args = parser.parse_args()
+
+    if args.serve:
+        _start_api_server(8000)
+
+    settings = Settings()
+
+    def _job():
+        articles = run_pipeline(settings, dry_run=args.dry_run)
+        with _ARTICLES_LOCK:
+            _LATEST_ARTICLES.clear()
+            _LATEST_ARTICLES.extend(articles)
+
+    _job()
+
+    if args.loop or args.serve:
+        interval = settings.fetch_interval_minutes
+        logger.info('Scheduler started: running every %d minutes.', interval)
+        schedule.every(interval).minutes.do(_job)
+        while True:
+            schedule.run_pending()
+            time.sleep(10)
+
+
+if __name__ == '__main__':
+    main()

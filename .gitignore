@@ -1,0 +1,19 @@
+# Secrets & environment files
+.env
+*.env
+serviceAccountKey.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Flutter / Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.iml
+.idea/
+.vscode/

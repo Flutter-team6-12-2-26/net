@@ -1,0 +1,75 @@
+import 'package:flutter/foundation.dart';
+import '../core/constants/rss_sources.dart';
+import '../models/article.dart';
+import '../services/local_cache_service.dart';
+import '../services/news_service.dart';
+
+class NewsProvider extends ChangeNotifier {
+  final NewsService _newsService;
+  final LocalCacheService _cacheService;
+
+  NewsProvider({
+    NewsService? newsService,
+    LocalCacheService? cacheService,
+  })  : _newsService = newsService ?? NewsService(),
+        _cacheService = cacheService ?? LocalCacheService();
+
+  String _selectedCategory = RssSources.categories.first;
+  List<Article> _articles = [];
+  bool _isLoading = false;
+  bool _isOffline = false;
+  String? _errorMessage;
+
+  String get selectedCategory => _selectedCategory;
+  List<Article> get articles => _articles;
+  bool get isLoading => _isLoading;
+  bool get isOffline => _isOffline;
+  String? get errorMessage => _errorMessage;
+
+  Future<void> loadNews({String? category}) async {
+    if (category != null) {
+      _selectedCategory = category;
+    }
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final fetched = await _newsService.fetchByCategory(_selectedCategory);
+      if (fetched.isNotEmpty) {
+        _articles = fetched;
+        _isOffline = false;
+        await _cacheService.saveArticles(_selectedCategory, fetched);
+      } else {
+        await _loadOfflineData();
+      }
+    } catch (_) {
+      await _loadOfflineData();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadOfflineData() async {
+    final cached = await _cacheService.loadArticles(_selectedCategory);
+    if (cached.isNotEmpty) {
+      _articles = cached;
+    } else {
+      _articles = _cacheService.offlineFallbackArticles(_selectedCategory);
+    }
+    _isOffline = true;
+    _errorMessage = null;
+  }
+
+  List<Article> searchArticles(String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return _articles;
+
+    return _articles.where((article) {
+      return article.title.toLowerCase().contains(normalized) ||
+          article.description.toLowerCase().contains(normalized) ||
+          article.source.toLowerCase().contains(normalized);
+    }).toList();
+  }
+}
