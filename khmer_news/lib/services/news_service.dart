@@ -55,20 +55,29 @@ class NewsService {
   }
 
   Future<List<Article>> _fetchFromLocalBackend(String category) async {
-    try {
-      final uri = Uri.parse('http://127.0.0.1:8000/articles').replace(
-        queryParameters: {'category': category},
-      );
-      final response = await _client.get(uri).timeout(const Duration(seconds: 3));
-      if (response.statusCode != 200) return [];
+    for (final baseUrl in [
+      'https://net-tgrv.onrender.com',
+      'http://127.0.0.1:8000',
+    ]) {
+      try {
+        final uri = Uri.parse('$baseUrl/articles').replace(
+          queryParameters: {'category': category},
+        );
+        final response =
+            await _client.get(uri).timeout(const Duration(seconds: 8));
+        if (response.statusCode != 200) continue;
 
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-      return decoded
-          .map((item) => Article.fromMap(item as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
+        final decoded =
+            jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+        if (decoded.isEmpty) continue;
+        return decoded
+            .map((item) => Article.fromMap(item as Map<String, dynamic>))
+            .toList();
+      } catch (_) {
+        continue;
+      }
     }
+    return [];
   }
 
   Future<List<Article>> _fetchFromFirestore(String category) async {

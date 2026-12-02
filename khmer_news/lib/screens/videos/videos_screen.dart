@@ -53,7 +53,6 @@ class _VideosScreenState extends State<VideosScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final newsProvider = context.watch<NewsProvider>();
-    final themeProvider = context.watch<ThemeProvider>();
     final videos = _filterVideos(newsProvider.articles);
     final todayText = DateFormatter.formatFull(DateTime.now());
 

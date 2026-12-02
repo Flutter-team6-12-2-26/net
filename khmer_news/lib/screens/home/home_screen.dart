@@ -302,7 +302,6 @@ class _NewsFeedTabState extends State<_NewsFeedTab> {
   @override
   Widget build(BuildContext context) {
     final newsProvider = context.watch<NewsProvider>();
-    final themeProvider = context.watch<ThemeProvider>();
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final todayText = DateFormatter.formatFull(DateTime.now()).split('•').first.trim();
@@ -668,40 +667,6 @@ class _LogoPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _AppBarIconButton extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _AppBarIconButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: SizedBox(
-          width: 36,
-          height: 32,
-          child: Icon(
-            icon,
-            size: 18,
-            color: theme.colorScheme.onSurface,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _BreakingTicker extends StatefulWidget {
   final List<Article> articles;
   final ValueChanged<Article> onTapArticle;
@@ -901,8 +866,8 @@ class _MarketTickerStripState extends State<_MarketTickerStrip> {
   Future<void> _loadMarket() async {
     try {
       final resp = await http
-          .get(Uri.parse('http://127.0.0.1:8000/market'))
-          .timeout(const Duration(seconds: 4));
+          .get(Uri.parse('https://net-tgrv.onrender.com/market'))
+          .timeout(const Duration(seconds: 6));
       if (resp.statusCode == 200 && mounted) {
         final list = jsonDecode(utf8.decode(resp.bodyBytes)) as List<dynamic>;
         if (list.isNotEmpty) {

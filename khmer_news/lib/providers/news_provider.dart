@@ -12,7 +12,17 @@ class NewsProvider extends ChangeNotifier {
     NewsService? newsService,
     LocalCacheService? cacheService,
   })  : _newsService = newsService ?? NewsService(),
-        _cacheService = cacheService ?? LocalCacheService();
+        _cacheService = cacheService ?? LocalCacheService() {
+    _preloadCache();
+  }
+
+  Future<void> _preloadCache() async {
+    final cached = await _cacheService.loadArticles(_selectedCategory);
+    if (cached.isNotEmpty && _articles.isEmpty) {
+      _articles = cached;
+      notifyListeners();
+    }
+  }
 
   String _selectedCategory = RssSources.categories.first;
   List<Article> _articles = [];
@@ -31,16 +41,18 @@ class NewsProvider extends ChangeNotifier {
       _selectedCategory = category;
     }
 
-    // Show cached old news immediately while refreshing in background
+    // Show cached old news immediately without blocking with a loading shimmer
     final cached = await _cacheService.loadArticles(_selectedCategory);
     if (cached.isNotEmpty) {
       _articles = cached;
+      _isLoading = false;
+      _errorMessage = null;
+      notifyListeners();
+    } else {
+      _isLoading = true;
+      _errorMessage = null;
       notifyListeners();
     }
-
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
 
     try {
       final fetched = await _newsService.fetchByCategory(_selectedCategory);

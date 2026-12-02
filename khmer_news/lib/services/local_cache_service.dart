@@ -28,7 +28,7 @@ class LocalCacheService {
 
       // Fall back to filtering the cached "ទាំងអស់" feed so every tab works offline
       if (category != 'ទាំងអស់') {
-        final allRaw = prefs.getString('${_articlesPrefix}ទាំងអស់');
+        final allRaw = prefs.getString('$_articlesPrefixទាំងអស់');
         if (allRaw != null && allRaw.isNotEmpty) {
           final allList = (jsonDecode(allRaw) as List<dynamic>)
               .map((item) => Article.fromMap(item as Map<String, dynamic>))
