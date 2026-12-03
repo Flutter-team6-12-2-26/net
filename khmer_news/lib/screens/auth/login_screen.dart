@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
@@ -56,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     final auth = context.read<AuthProvider>();
     final bookmarkProvider = context.read<BookmarkProvider>();
 
@@ -72,6 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
     if (success) {
+      TextInput.finishAutofillContext();
       _completeAuth(auth, bookmarkProvider);
     } else if (auth.errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -250,12 +253,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
+            GestureDetector(
+              onTap: () => FocusScope.of(context).unfocus(),
+              behavior: HitTestBehavior.translucent,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 44).clamp(0.0, 9999),
+                    ),
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Column(
                     children: [
                       // Clean Minimal Header
                       Text(
@@ -281,8 +295,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       Container(
                         padding: const EdgeInsets.all(18),
                         decoration: softBox(radius: 24),
-                        child: Form(
-                          key: _formKey,
+                        child: AutofillGroup(
+                          child: Form(
+                            key: _formKey,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -367,6 +382,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const SizedBox(height: 6),
                                 TextFormField(
                                   controller: _nameController,
+                                  textInputAction: TextInputAction.next,
+                                  autofillHints: const [AutofillHints.name],
+                                  style: const TextStyle(fontSize: 16),
                                   decoration: softInput(
                                     hint: 'បញ្ចូលឈ្មោះរបស់អ្នក',
                                     icon: Icons.person_outline_rounded,
@@ -393,6 +411,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextFormField(
                                 controller: _emailController,
                                 keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                autofillHints: const [AutofillHints.email],
+                                style: const TextStyle(fontSize: 16),
                                 decoration: softInput(
                                   hint: 'example@gmail.com',
                                   icon: Icons.email_outlined,
@@ -417,6 +440,14 @@ class _LoginScreenState extends State<LoginScreen> {
                               TextFormField(
                                 controller: _passwordController,
                                 obscureText: _obscurePassword,
+                                textInputAction: TextInputAction.done,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                autofillHints: _isRegisterMode
+                                    ? const [AutofillHints.newPassword]
+                                    : const [AutofillHints.password],
+                                onFieldSubmitted: (_) => _submit(),
+                                style: const TextStyle(fontSize: 16),
                                 decoration: softInput(
                                   hint: '••••••',
                                   icon: Icons.lock_outline_rounded,
@@ -578,10 +609,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                         ),
+                        ),
                       ),
                     ],
                   ),
                 ),
+              ),
+              ),
               ),
             ),
           ],
