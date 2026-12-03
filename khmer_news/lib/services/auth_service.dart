@@ -109,11 +109,15 @@ class AuthService {
     final cleanEmail = email.trim().toLowerCase();
     final auth = _auth;
     if (auth != null) {
-      final credential = await auth.signInWithEmailAndPassword(
-        email: cleanEmail,
-        password: password,
-      );
-      return _userToProfile(credential.user);
+      try {
+        final credential = await auth.signInWithEmailAndPassword(
+          email: cleanEmail,
+          password: password,
+        );
+        return _userToProfile(credential.user);
+      } on FirebaseAuthException catch (e) {
+        throw StateError(_mapFirebaseAuthError(e.code));
+      }
     }
 
     final baseUrl = await _resolveBackendBaseUrl();
@@ -144,13 +148,17 @@ class AuthService {
     final cleanName = displayName.trim();
     final auth = _auth;
     if (auth != null) {
-      final credential = await auth.createUserWithEmailAndPassword(
-        email: cleanEmail,
-        password: password,
-      );
-      await credential.user?.updateDisplayName(cleanName);
-      await credential.user?.reload();
-      return _userToProfile(auth.currentUser);
+      try {
+        final credential = await auth.createUserWithEmailAndPassword(
+          email: cleanEmail,
+          password: password,
+        );
+        await credential.user?.updateDisplayName(cleanName);
+        await credential.user?.reload();
+        return _userToProfile(auth.currentUser);
+      } on FirebaseAuthException catch (e) {
+        throw StateError(_mapFirebaseAuthError(e.code));
+      }
     }
 
     final baseUrl = await _resolveBackendBaseUrl();
@@ -236,6 +244,25 @@ class AuthService {
   Future<void> _saveLocalSession(UserProfile profile) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_localUserKey, jsonEncode(profile.toMap()));
+  }
+
+  String _mapFirebaseAuthError(String code) {
+    switch (code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ';
+      case 'email-already-in-use':
+        return 'អ៊ីមែលនេះមានគណនីរួចហើយ';
+      case 'weak-password':
+        return 'ពាក្យសម្ងាត់ខ្សោយពេក (ត្រូវមានយ៉ាងតិច ៦ តួអក្សរ)';
+      case 'invalid-email':
+        return 'ទម្រង់អ៊ីមែលមិនត្រឹមត្រូវទេ';
+      case 'too-many-requests':
+        return 'ព្យាយាមច្រើនដងពេក សូមរង់ចាំបន្តិច';
+      default:
+        return 'មានបញ្ហាក្នុងការភ្ជាប់គណនី ($code)';
+    }
   }
 
   UserProfile? _userToProfile(User? user) {
