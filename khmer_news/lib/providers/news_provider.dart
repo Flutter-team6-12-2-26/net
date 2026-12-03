@@ -76,10 +76,17 @@ class NewsProvider extends ChangeNotifier {
         _isOffline = false;
         await _cacheService.saveArticles(_selectedCategory, fetched);
 
-        final fetchedVideos = fetched.where(_isVideoArticle).toList();
-        if (fetchedVideos.isNotEmpty) {
-          _videos = fetchedVideos;
-          await _cacheService.saveArticles('វីដេអូ', fetchedVideos);
+        if (_selectedCategory == 'វីដេអូ') {
+          _videos = fetched;
+          await _cacheService.saveArticles('វីដេអូ', fetched);
+        } else {
+          final fetchedVideos = fetched.where(_isVideoArticle).toList();
+          if (fetchedVideos.length > _videos.length) {
+            _videos = fetchedVideos;
+            await _cacheService.saveArticles('វីដេអូ', fetchedVideos);
+          }
+          // Also refresh full dedicated /videos feed in the background
+          loadVideos();
         }
       } else {
         await _loadOfflineData();
@@ -89,6 +96,19 @@ class NewsProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> loadVideos() async {
+    try {
+      final fetched = await _newsService.fetchByCategory('វីដេអូ');
+      if (fetched.isNotEmpty) {
+        _videos = fetched;
+        await _cacheService.saveArticles('វីដេអូ', fetched);
+        notifyListeners();
+      }
+    } catch (_) {
+      // Keep cached/offline videos if network fails.
     }
   }
 

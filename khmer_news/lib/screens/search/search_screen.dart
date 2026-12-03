@@ -76,6 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 58,
+        titleSpacing: 16,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: isDark
@@ -83,17 +84,82 @@ class _SearchScreenState extends State<SearchScreen> {
             : AppColors.lightBackground,
         title: Row(
           children: [
-            const Text(
-              AppStrings.search,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? const [Color(0xFF2563EB), Color(0xFF1E40AF)]
+                      : const [AppColors.primary, Color(0xFF1D4ED8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.22),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.24),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.search_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  AppStrings.search,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19.5,
+                    letterSpacing: -0.3,
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  'ស្វែងរកព័ត៌មាន និងវីដេអូ',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: activeColor,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ),
             const Spacer(),
-            Text(
-              '${results.length} អត្ថបទ',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: activeColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '${results.length} អត្ថបទ',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -101,20 +167,15 @@ class _SearchScreenState extends State<SearchScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Sleek Search Input
+          // Sleek Search Input (soft surface, no heavy border)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Container(
               decoration: BoxDecoration(
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.09)
-                      : AppColors.lightBorder,
-                ),
+                    ? const Color(0xFF161D2B)
+                    : const Color(0xFFEEF3FA),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: TextField(
                 controller: _controller,
@@ -122,18 +183,23 @@ class _SearchScreenState extends State<SearchScreen> {
                 onSubmitted: _applyQuery,
                 decoration: InputDecoration(
                   hintText: AppStrings.searchHint,
+                  hintStyle: TextStyle(
+                    fontSize: 13.5,
+                    color: theme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.75),
+                  ),
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
-                    vertical: 13,
+                    vertical: 12,
                   ),
                   prefixIcon: Icon(
                     Icons.search_rounded,
                     size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: activeColor,
                   ),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(

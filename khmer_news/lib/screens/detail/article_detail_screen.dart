@@ -72,13 +72,31 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   Future<void> _openInBrowser() async {
     final uri = Uri.tryParse(widget.article.link);
     if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final isWebLink = uri.scheme == 'http' || uri.scheme == 'https';
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: isWebLink
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
+        webOnlyWindowName: isWebLink ? '_blank' : null,
+      );
+      if (!launched && mounted) {
+        await _copyLink();
+      }
+    } catch (_) {
+      if (mounted) await _copyLink();
+    }
   }
 
   Future<void> _share() async {
-    await SharePlus.instance.share(
-      ShareParams(text: '${widget.article.title}\n${widget.article.link}'),
-    );
+    try {
+      await SharePlus.instance.share(
+        ShareParams(text: '${widget.article.title}\n${widget.article.link}'),
+      );
+    } catch (_) {
+      await _copyLink();
+    }
   }
 
   Future<void> _copyLink() async {
@@ -141,30 +159,64 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
     final article = widget.article;
     final bookmarkProvider = context.watch<BookmarkProvider>();
     final isBookmarked = bookmarkProvider.isBookmarked(article.id);
-    final allArticles = context.watch<NewsProvider>().articles;
-    final related = allArticles
-        .where((a) => a.id != article.id && a.category == article.category)
-        .take(3)
+    final newsProvider = context.watch<NewsProvider>();
+    final Map<String, Article> merged = {};
+    for (final item in [...newsProvider.articles, ...newsProvider.videos]) {
+      merged[item.id] = item;
+    }
+    final related = merged.values
+        .where(
+          (a) =>
+              a.id != article.id &&
+              (a.category == article.category || a.source == article.source),
+        )
+        .take(5)
         .toList();
+
+    final bgColor =
+        isDark ? const Color(0xFF0E1117) : AppColors.lightBackground;
+    final hairlineColor = isDark
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.06);
+    final accentColor = isDark ? const Color(0xFF60A5FA) : AppColors.primary;
 
     if (_youtubeId != null) {
       return Scaffold(
+        backgroundColor: bgColor,
         appBar: AppBar(
           toolbarHeight: 56,
-          leadingWidth: 110,
-          leading: TextButton.icon(
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: bgColor,
+          leading: IconButton(
+            tooltip: 'ត្រឡប់',
+            icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
-            label: const Text(
-              'ត្រឡប់',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
           ),
-          title: Text(
-            article.source,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                article.source,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+              ),
+              Text(
+                'វីដេអូព័ត៌មាន',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: accentColor,
+                  height: 1.2,
+                ),
+              ),
+            ],
           ),
           actions: [
             IconButton(
@@ -179,7 +231,18 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                     : Icons.bookmark_border_rounded,
                 color: isBookmarked ? AppColors.secondary : null,
               ),
-              onPressed: () => bookmarkProvider.toggleBookmark(article),
+              onPressed: () {
+                bookmarkProvider.toggleBookmark(article);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      isBookmarked
+                          ? AppStrings.bookmarkRemoved
+                          : AppStrings.bookmarkSaved,
+                    ),
+                  ),
+                );
+              },
             ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
@@ -190,9 +253,9 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: YouTubeEmbedPlayer(videoId: _youtubeId!),
@@ -201,24 +264,90 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
                 children: [
                   Text(
                     article.title,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 19.5,
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${article.source} • ${DateFormatter.formatFull(article.publishedAt)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        width: 3,
+                        height: 13,
+                        decoration: BoxDecoration(
+                          color: accentColor,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          article.source,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: accentColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '• ${DateFormatter.formatFull(article.publishedAt)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
-                  if (article.description.isNotEmpty)
+                  // Quick Action Strip
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _QuickActionPill(
+                        icon: isBookmarked
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_border_rounded,
+                        label: isBookmarked ? 'បានរក្សាទុក' : 'រក្សាទុក',
+                        isActive: isBookmarked,
+                        activeColor: AppColors.secondary,
+                        onTap: () {
+                          bookmarkProvider.toggleBookmark(article);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isBookmarked
+                                    ? AppStrings.bookmarkRemoved
+                                    : AppStrings.bookmarkSaved,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      _QuickActionPill(
+                        icon: Icons.copy_rounded,
+                        label: 'ចម្លងតំណ',
+                        onTap: _copyLink,
+                      ),
+                      _QuickActionPill(
+                        icon: Icons.open_in_new_rounded,
+                        label: 'បើក YouTube',
+                        onTap: _openInBrowser,
+                      ),
+                    ],
+                  ),
+                  if (article.description.isNotEmpty) ...[
+                    const SizedBox(height: 16),
                     Text(
                       article.description,
                       style: theme.textTheme.bodyLarge?.copyWith(
@@ -226,13 +355,29 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                         height: 1.75,
                       ),
                     ),
+                  ],
                   if (related.isNotEmpty) ...[
-                    const SizedBox(height: 28),
-                    Text(
-                      'វីដេអូ & អត្ថបទពាក់ព័ន្ធ',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    const SizedBox(height: 22),
+                    Divider(height: 1, thickness: 1, color: hairlineColor),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 15,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'វីដេអូ & អត្ថបទពាក់ព័ន្ធ',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     ...related.map(
@@ -386,7 +531,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                 child: Container(
                   transform: Matrix4.translationValues(0, -18, 0),
                   decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
+                    color: bgColor,
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(24),
                     ),
@@ -395,7 +540,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Source & Category Card
+                      // Source & Category Row (clean, box-free)
                       Row(
                         children: [
                           CircleAvatar(
@@ -425,7 +570,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
@@ -438,28 +583,27 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                               ],
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : AppColors.lightSurface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.10)
-                                    : AppColors.lightBorder,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: accentColor,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            child: Text(
-                              article.category,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
+                              const SizedBox(width: 6),
+                              Text(
+                                article.category,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: accentColor,
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ],
                       ),
@@ -501,64 +645,110 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF2563EB),
+                                      Color(0xFF1D4ED8),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
                                   ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF2563EB)
+                                          .withValues(alpha: 0.30),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 5),
+                                    ),
+                                  ],
                                 ),
-                                onPressed: () {
-                                  if (_youtubeId != null && !_isPlayingVideo) {
-                                    setState(() => _isPlayingVideo = true);
-                                  } else {
-                                    _openInBrowser();
-                                  }
-                                },
-                                icon: Icon(
-                                  _isVideo
-                                      ? Icons.play_circle_fill_rounded
-                                      : Icons.open_in_new_rounded,
-                                ),
-                                label: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 14),
-                                  child: Text(
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    if (_youtubeId != null &&
+                                        !_isPlayingVideo) {
+                                      setState(() => _isPlayingVideo = true);
+                                    } else {
+                                      _openInBrowser();
+                                    }
+                                  },
+                                  icon: Icon(
+                                    _isVideo
+                                        ? Icons.play_circle_fill_rounded
+                                        : Icons.open_in_new_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
                                     _isVideo
                                         ? (_isPlayingVideo
                                             ? 'បើកក្នុង YouTube'
                                             : 'ចាក់វីដេអូឥឡូវនេះ')
                                         : AppStrings.readMore,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 10),
-                            OutlinedButton(
-                              onPressed: _copyLink,
-                              style: OutlinedButton.styleFrom(
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                            SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: IconButton(
+                                tooltip: 'ចម្លងតំណ',
+                                onPressed: _copyLink,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.05),
+                                  foregroundColor: theme.colorScheme.onSurface,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 14,
-                                ),
+                                icon: const Icon(Icons.link_rounded, size: 20),
                               ),
-                              child: const Icon(Icons.link_rounded),
                             ),
                           ],
                         ),
 
                       // Related Articles
                       if (related.isNotEmpty) ...[
-                        const SizedBox(height: 32),
-                        Text(
-                          'អត្ថបទពាក់ព័ន្ធផ្សេងទៀត',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        const SizedBox(height: 24),
+                        Divider(height: 1, thickness: 1, color: hairlineColor),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Container(
+                              width: 3,
+                              height: 15,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'អត្ថបទពាក់ព័ន្ធផ្សេងទៀត',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         ...related.map(
@@ -630,6 +820,65 @@ class _CircleGlassButton extends StatelessWidget {
             icon,
             size: 20,
             color: iconColor ?? Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isActive;
+  final Color? activeColor;
+  final VoidCallback onTap;
+
+  const _QuickActionPill({
+    required this.icon,
+    required this.label,
+    this.isActive = false,
+    this.activeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = isActive
+        ? (activeColor ?? AppColors.primary)
+        : theme.colorScheme.onSurface;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: isActive
+                ? (activeColor ?? AppColors.primary).withValues(alpha: 0.14)
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.05)),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: tint),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: tint,
+                ),
+              ),
+            ],
           ),
         ),
       ),

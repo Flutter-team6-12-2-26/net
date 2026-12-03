@@ -75,29 +75,96 @@ class _BookmarkScreenState extends State<BookmarkScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 58,
+        titleSpacing: 16,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor:
             isDark ? const Color(0xFF0E1117) : AppColors.lightBackground,
-        title: const Text(
-          AppStrings.bookmarks,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 22,
-            letterSpacing: -0.3,
-          ),
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? const [Color(0xFF2563EB), Color(0xFF1E40AF)]
+                      : const [AppColors.primary, Color(0xFF1D4ED8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.22),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.24),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.bookmarks_rounded,
+                color: Colors.white,
+                size: 19,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  AppStrings.bookmarks,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19.5,
+                    letterSpacing: -0.3,
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  'អត្ថបទទុកអានពេលក្រោយ',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? const Color(0xFF60A5FA) : AppColors.primary,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         actions: [
           Padding(
             padding: EdgeInsets.only(right: bookmarks.isNotEmpty ? 4 : 16),
             child: Center(
-              child: Text(
-                '${bookmarks.length} អត្ថបទ',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF60A5FA)
+                          : AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${bookmarks.length} អត្ថបទ',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

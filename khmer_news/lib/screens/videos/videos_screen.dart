@@ -32,6 +32,15 @@ class _VideosScreenState extends State<VideosScreen> {
 
   int _selectedChannelIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<NewsProvider>().loadVideos();
+    });
+  }
+
   List<Article> _filterVideos(List<Article> allVideos) {
     final keyword = _channels[_selectedChannelIndex].keyword;
     if (keyword.isEmpty) return allVideos;
@@ -251,8 +260,7 @@ class _VideosScreenState extends State<VideosScreen> {
                             const Text('មិនទាន់មានវីដេអូក្នុងឆានែលនេះទេ'),
                             const SizedBox(height: 12),
                             FilledButton.icon(
-                              onPressed: () =>
-                                  newsProvider.loadNews(category: 'វីដេអូ'),
+                              onPressed: newsProvider.loadVideos,
                               icon: const Icon(Icons.refresh_rounded),
                               label: const Text('ទាញយកវីដេអូ'),
                             ),
@@ -260,8 +268,7 @@ class _VideosScreenState extends State<VideosScreen> {
                         ),
                       )
                     : RefreshIndicator(
-                        onRefresh: () =>
-                            newsProvider.loadNews(category: 'វីដេអូ'),
+                        onRefresh: newsProvider.loadVideos,
                         child: ListView.builder(
                           padding: const EdgeInsets.only(top: 4, bottom: 96),
                           itemCount: videos.length,

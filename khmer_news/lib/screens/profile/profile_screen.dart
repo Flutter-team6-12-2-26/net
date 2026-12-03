@@ -39,16 +39,67 @@ class ProfileScreen extends StatelessWidget {
       backgroundColor: bgColor,
       appBar: AppBar(
         toolbarHeight: 58,
+        titleSpacing: 16,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: bgColor,
-        title: const Text(
-          'គណនី និងការកំណត់',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 21,
-            letterSpacing: -0.3,
-          ),
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? const [Color(0xFF2563EB), Color(0xFF1E40AF)]
+                      : const [AppColors.primary, Color(0xFF1D4ED8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.22),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.24),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.manage_accounts_rounded,
+                color: Colors.white,
+                size: 19,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'គណនី និងការកំណត់',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19.5,
+                    letterSpacing: -0.3,
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  'គ្រប់គ្រងគណនី និងព័ត៌មាន',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: accentColor,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         actions: [
           Padding(
