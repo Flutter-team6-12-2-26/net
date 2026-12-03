@@ -1,11 +1,11 @@
 {
-    "name": "khmer_news",
-    "short_name": "khmer_news",
+    "name": "ព័ត៌មានខ្មែរ",
+    "short_name": "ព័ត៌មានខ្មែរ",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0E1117",
+    "theme_color": "#1D4ED8",
+    "description": "កម្មវិធីព័ត៌មានខ្មែរ ទាន់ហេតុការណ៍ ពីប្រភពផ្លូវការ",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
