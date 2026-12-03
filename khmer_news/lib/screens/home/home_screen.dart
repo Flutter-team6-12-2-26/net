@@ -320,7 +320,7 @@ class _NewsFeedTabState extends State<_NewsFeedTab> {
             )
           : null,
       appBar: AppBar(
-        toolbarHeight: 62,
+        toolbarHeight: 58,
         titleSpacing: 16,
         backgroundColor: isDark
             ? const Color(0xFF0E1117)
@@ -330,53 +330,57 @@ class _NewsFeedTabState extends State<_NewsFeedTab> {
         title: Row(
           children: [
             const _KhmerNewsLogo(),
-            const SizedBox(width: 12),
-            const Text(
-              AppStrings.appName,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-                letterSpacing: -0.3,
-              ),
+            const SizedBox(width: 11),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  AppStrings.appName,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19.5,
+                    letterSpacing: -0.3,
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  'ព័ត៌មានទាន់ហេតុការណ៍',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? const Color(0xFF60A5FA)
+                        : AppColors.primary,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ),
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.09)
-                      : AppColors.lightBorder,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: newsProvider.isOffline
+                        ? AppColors.warning
+                        : AppColors.success,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: newsProvider.isOffline
-                          ? AppColors.warning
-                          : AppColors.success,
-                      shape: BoxShape.circle,
-                    ),
+                const SizedBox(width: 6),
+                Text(
+                  todayText,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    todayText,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -579,29 +583,57 @@ class _KhmerNewsLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF2563EB), const Color(0xFF1D4ED8)]
-              : [AppColors.primary, const Color(0xFF2563EB)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(13),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.35),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: isDark
+                  ? const [Color(0xFF2563EB), Color(0xFF1E40AF)]
+                  : const [AppColors.primary, Color(0xFF1D4ED8)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.22),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2563EB)
+                    .withValues(alpha: isDark ? 0.28 : 0.22),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: CustomPaint(
-        painter: _LogoPainter(),
-      ),
+          child: CustomPaint(
+            painter: _LogoPainter(),
+          ),
+        ),
+        Positioned(
+          right: -2,
+          top: -2,
+          child: Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              color: AppColors.secondary,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF0E1117)
+                    : AppColors.lightBackground,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

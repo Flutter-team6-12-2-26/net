@@ -20,6 +20,11 @@ class NewsService {
 
   Future<List<Article>> fetchByCategory(String category) async {
     final isVideoTab = category == 'វីដេអូ';
+    if (isVideoTab) {
+      final dedicatedVideos = await _fetchDedicatedVideos();
+      if (dedicatedVideos.isNotEmpty) return dedicatedVideos;
+    }
+
     final queryCategory = isVideoTab ? 'ទាំងអស់' : category;
 
     final firestoreArticles = await _fetchFromFirestore(queryCategory);
@@ -54,11 +59,39 @@ class NewsService {
     }).toList();
   }
 
+  Future<List<Article>> _fetchDedicatedVideos() async {
+    final candidates = kIsWeb &&
+            (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1')
+        ? ['http://127.0.0.1:8000', 'https://net-tgrv.onrender.com']
+        : ['https://net-tgrv.onrender.com', 'http://127.0.0.1:8000'];
+
+    for (final baseUrl in candidates) {
+      try {
+        final response = await _client
+            .get(Uri.parse('$baseUrl/videos'))
+            .timeout(const Duration(seconds: 6));
+        if (response.statusCode != 200) continue;
+        final text = utf8.decode(response.bodyBytes).trim();
+        if (!text.startsWith('[')) continue;
+        final decoded = jsonDecode(text) as List<dynamic>;
+        if (decoded.isEmpty) continue;
+        return decoded
+            .map((item) => Article.fromMap(item as Map<String, dynamic>))
+            .toList();
+      } catch (_) {
+        continue;
+      }
+    }
+    return [];
+  }
+
   Future<List<Article>> _fetchFromLocalBackend(String category) async {
-    for (final baseUrl in [
-      'https://net-tgrv.onrender.com',
-      'http://127.0.0.1:8000',
-    ]) {
+    final candidates = kIsWeb &&
+            (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1')
+        ? ['http://127.0.0.1:8000', 'https://net-tgrv.onrender.com']
+        : ['https://net-tgrv.onrender.com', 'http://127.0.0.1:8000'];
+
+    for (final baseUrl in candidates) {
       try {
         final uri = Uri.parse('$baseUrl/articles').replace(
           queryParameters: {'category': category},

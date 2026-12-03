@@ -65,6 +65,28 @@ DEFAULT_RSS_SOURCES = [
 ]
 
 
+DEFAULT_YOUTUBE_CHANNELS = [
+    '@freshnewstv',
+    '@PNNTV',
+    '@KampucheathmeyDaily',
+    '@VOAKhmer',
+    '@RFAKhmer',
+    '@BTVNewsCambodia',
+    '@CNCNewsCambodia',
+    '@HangMeasHDTV',
+    '@ThmeyThmeyOfficial',
+    '@BBCNews',
+]
+
+
+def _merge_youtube_channels(env_value: str) -> list[str]:
+    merged: list[str] = []
+    for ch in [*_split_csv(env_value), *DEFAULT_YOUTUBE_CHANNELS]:
+        if ch and ch not in merged:
+            merged.append(ch)
+    return merged
+
+
 @dataclass
 class Settings:
     gemini_api_key: str = os.getenv('GEMINI_API_KEY', '')
@@ -77,7 +99,9 @@ class Settings:
         default_factory=lambda: _split_csv(os.getenv('TELEGRAM_CHANNELS', ''))
     )
     youtube_channel_ids: list[str] = field(
-        default_factory=lambda: _split_csv(os.getenv('YOUTUBE_CHANNEL_IDS', ''))
+        default_factory=lambda: _merge_youtube_channels(
+            os.getenv('YOUTUBE_CHANNEL_IDS', '')
+        )
     )
     fetch_interval_minutes: int = int(os.getenv('FETCH_INTERVAL_MINUTES', '15'))
     rss_sources: list[RssSourceConfig] = field(

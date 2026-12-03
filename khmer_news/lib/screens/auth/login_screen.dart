@@ -80,20 +80,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _signInWithGoogle() async {
-    final auth = context.read<AuthProvider>();
-    final bookmarkProvider = context.read<BookmarkProvider>();
-    final success = await auth.signInWithGoogle();
-    if (!mounted) return;
-    if (success) {
-      _completeAuth(auth, bookmarkProvider);
-    } else if (auth.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(auth.errorMessage!)),
-      );
-    }
-  }
-
   Future<void> _handleForgotPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
@@ -104,18 +90,49 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
+
+    final newPassController = TextEditingController();
+    final newPassword = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('កំណត់លេខសម្ងាត់ថ្មី'),
+        content: TextField(
+          controller: newPassController,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'លេខសម្ងាត់ថ្មី (យ៉ាងតិច ៦ តួអក្សរ)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('បោះបង់'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(ctx).pop(newPassController.text.trim()),
+            child: const Text('រក្សាទុក'),
+          ),
+        ],
+      ),
+    );
+    newPassController.dispose();
+    if (newPassword == null || !mounted) return;
+
     try {
-      await context.read<AuthProvider>().resetPassword(email);
+      await context
+          .read<AuthProvider>()
+          .resetPassword(email, newPassword: newPassword);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('បានផ្ញើតំណភ្ជាប់កំណត់ពាក្យសម្ងាត់ទៅកាន់ $email'),
+        const SnackBar(
+          content: Text('បានផ្លាស់ប្តូរលេខសម្ងាត់ថ្មីរួចរាល់! សូមចូលគណនី'),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(e.toString().replaceFirst('Bad state: ', ''))),
       );
     }
   }
@@ -126,18 +143,20 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final auth = context.watch<AuthProvider>();
 
-    final bgColor = isDark ? const Color(0xFF0E1117) : const Color(0xFFF1F5FA);
-    final cardColor = isDark ? const Color(0xFF161C28) : Colors.white;
+    final bgColor = isDark ? const Color(0xFF0B0F17) : const Color(0xFFF1F5FA);
+    final cardColor = isDark ? const Color(0xFF151C28) : Colors.white;
     final inputFill =
-        isDark ? const Color(0xFF1F2737) : const Color(0xFFEAF0F7);
+        isDark ? const Color(0xFF1E2636) : const Color(0xFFEAF0F7);
     final trackColor =
-        isDark ? const Color(0xFF1E2534) : const Color(0xFFE9EFF6);
-    final royalBlue = isDark ? AppColors.primary : const Color(0xFF0B3B96);
+        isDark ? const Color(0xFF0F141E) : const Color(0xFFE9EFF6);
+    final royalBlue = isDark ? const Color(0xFF2563EB) : const Color(0xFF0B3B96);
+    final accentText =
+        isDark ? const Color(0xFF60A5FA) : const Color(0xFF0B3B96);
     final shadowColor = isDark
-        ? Colors.black.withValues(alpha: 0.35)
+        ? Colors.black.withValues(alpha: 0.45)
         : const Color(0xFF1E3A8A).withValues(alpha: 0.08);
     final cardBorder = isDark
-        ? Colors.white.withValues(alpha: 0.08)
+        ? Colors.white.withValues(alpha: 0.09)
         : Colors.white.withValues(alpha: 0.95);
 
     BoxDecoration softBox({double radius = 22, Color? color}) => BoxDecoration(
@@ -164,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
             fontSize: 13.5,
           ),
-          prefixIcon: Icon(icon, size: 19, color: royalBlue),
+          prefixIcon: Icon(icon, size: 19, color: accentText),
           suffixIcon: suffix,
           filled: true,
           fillColor: inputFill,
@@ -176,12 +195,16 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
+            borderSide: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : Colors.transparent,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide(
-              color: royalBlue.withValues(alpha: 0.5),
+              color: accentText.withValues(alpha: 0.65),
               width: 1.4,
             ),
           ),
@@ -189,8 +212,24 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return Scaffold(
       backgroundColor: bgColor,
-      body: SafeArea(
-        child: Stack(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.65),
+            radius: 1.15,
+            colors: isDark
+                ? [
+                    const Color(0xFF162442).withValues(alpha: 0.55),
+                    bgColor,
+                  ]
+                : [
+                    const Color(0xFFDCE8FA).withValues(alpha: 0.7),
+                    bgColor,
+                  ],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
           children: [
             if (!widget.isGate)
               Positioned(
@@ -261,8 +300,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                         label: AppStrings.login,
                                         icon: Icons.login_rounded,
                                         selected: !_isRegisterMode,
-                                        selectedBg: cardColor,
-                                        activeColor: royalBlue,
+                                        selectedBg: isDark
+                                            ? royalBlue
+                                            : cardColor,
+                                        activeColor: isDark
+                                            ? Colors.white
+                                            : royalBlue,
                                         onTap: () => setState(
                                             () => _isRegisterMode = false),
                                       ),
@@ -272,8 +315,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                         label: 'ចុះឈ្មោះ (Register)',
                                         icon: Icons.person_add_alt_1_rounded,
                                         selected: _isRegisterMode,
-                                        selectedBg: cardColor,
-                                        activeColor: royalBlue,
+                                        selectedBg: isDark
+                                            ? royalBlue
+                                            : cardColor,
+                                        activeColor: isDark
+                                            ? Colors.white
+                                            : royalBlue,
                                         onTap: () => setState(
                                             () => _isRegisterMode = true),
                                       ),
@@ -425,7 +472,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w700,
-                                          color: royalBlue,
+                                          color: accentText,
                                         ),
                                       ),
                                     ),
@@ -433,13 +480,37 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ],
 
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 18),
 
-                              SizedBox(
+                              Container(
                                 height: 48,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: isDark
+                                        ? const [
+                                            Color(0xFF2563EB),
+                                            Color(0xFF1D4ED8),
+                                          ]
+                                        : const [
+                                            Color(0xFF1D4ED8),
+                                            Color(0xFF0B3B96),
+                                          ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: royalBlue.withValues(alpha: 0.35),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
                                 child: FilledButton.icon(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: royalBlue,
+                                    backgroundColor: Colors.transparent,
+                                    shadowColor: Colors.transparent,
                                     foregroundColor: Colors.white,
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
@@ -474,7 +545,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
 
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 16),
 
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -498,8 +569,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w700,
-                                        color: royalBlue,
-                                        decoration: TextDecoration.underline,
+                                        color: accentText,
                                       ),
                                     ),
                                   ),
@@ -507,128 +577,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ],
                           ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // 5. Divider + Google / Gmail Button
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Divider(
-                              color: theme.colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.2),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              'ឬ ភ្ជាប់តាមរយៈ',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Divider(
-                              color: theme.colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.2),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: auth.isLoading ? null : _signInWithGoogle,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Ink(
-                            height: 52,
-                            decoration: BoxDecoration(
-                              gradient: isDark
-                                  ? const LinearGradient(
-                                      colors: [
-                                        Color(0xFF1E2636),
-                                        Color(0xFF171D2A),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    )
-                                  : const LinearGradient(
-                                      colors: [
-                                        Colors.white,
-                                        Color(0xFFF8FAFE),
-                                      ],
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                    ),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.12)
-                                    : const Color(0xFFDDE5F0),
-                                width: 1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: shadowColor,
-                                  blurRadius: 14,
-                                  offset: const Offset(0, 5),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  width: 30,
-                                  height: 30,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.12),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  padding: const EdgeInsets.all(6),
-                                  child: CustomPaint(
-                                    painter: _GoogleLogoPainter(),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  'ចូលជាមួយ Google / Gmail',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF1E293B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      Text(
-                        'Khmer News • AI Powered Live Feed v1.0',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant
-                              .withValues(alpha: 0.7),
-                          fontSize: 11,
                         ),
                       ),
                     ],
@@ -639,49 +587,9 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _GoogleLogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-    final stroke = size.width * 0.22;
-    final rect = Rect.fromCircle(center: center, radius: radius - stroke / 2);
-
-    Paint arcPaint(Color color) => Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.butt;
-
-    // Red (top-left to top-right)
-    canvas.drawArc(rect, -2.55, 1.85, false, arcPaint(const Color(0xFFEA4335)));
-    // Yellow (left)
-    canvas.drawArc(rect, 2.45, 1.28, false, arcPaint(const Color(0xFFFBBC05)));
-    // Green (bottom)
-    canvas.drawArc(rect, 0.72, 1.75, false, arcPaint(const Color(0xFF34A853)));
-    // Blue (right arc + horizontal bar)
-    canvas.drawArc(rect, -0.15, 0.90, false, arcPaint(const Color(0xFF4285F4)));
-
-    final barPaint = Paint()
-      ..color = const Color(0xFF4285F4)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(
-      Rect.fromLTWH(
-        center.dx - stroke * 0.05,
-        center.dy - stroke * 0.48,
-        radius + stroke * 0.05,
-        stroke * 0.96,
       ),
-      barPaint,
     );
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ModeTab extends StatelessWidget {

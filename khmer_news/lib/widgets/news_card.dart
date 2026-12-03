@@ -63,22 +63,24 @@ class _FeaturedHeroCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 6, 14, 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
+              ? Colors.white.withValues(alpha: 0.07)
               : AppColors.lightBorder,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: isDark ? 0.22 : 0.10),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
         child: Material(
           color: theme.cardTheme.color ?? theme.colorScheme.surface,
           child: InkWell(
@@ -90,69 +92,77 @@ class _FeaturedHeroCard extends StatelessWidget {
                   Stack(
                     children: [
                       AspectRatio(
-                        aspectRatio: 16 / 10,
+                        aspectRatio: 16 / 9,
                         child: _ArticleThumbnail(article: article),
                       ),
-                    // Bottom editorial gradient overlay
+                    // Smooth editorial gradient overlay
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            stops: const [0.0, 0.38, 1.0],
+                            stops: const [0.0, 0.28, 0.60, 1.0],
                             colors: [
-                              Colors.black.withValues(alpha: 0.22),
+                              Colors.black.withValues(alpha: 0.36),
                               Colors.transparent,
-                              Colors.black.withValues(alpha: 0.90),
+                              Colors.black.withValues(alpha: 0.25),
+                              Colors.black.withValues(alpha: 0.88),
                             ],
                           ),
                         ),
                       ),
                     ),
-                    // Top-left clean floating label (no box)
+                    // Top-left frosted badge
                     Positioned(
-                      top: 14,
-                      left: 16,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppColors.secondary,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.secondary,
-                                  blurRadius: 6,
+                      top: 12,
+                      left: 12,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.44),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.secondary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'ថ្មីបំផុត • ${article.category}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 7),
-                          Text(
-                            'ថ្មីបំផុត • ${article.category}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black87,
-                                  blurRadius: 8,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     // Top-right frosted glass bookmark button
                     Positioned(
                       top: 10,
-                      right: 10,
+                      right: 12,
                       child: ClipOval(
                         child: BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
@@ -312,6 +322,24 @@ class _FeaturedHeroCard extends StatelessWidget {
                                     color: theme.colorScheme.onSurfaceVariant,
                                     fontSize: 11.5,
                                   ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  'អានបន្ត',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? const Color(0xFF60A5FA)
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 16,
+                                  color: isDark
+                                      ? const Color(0xFF60A5FA)
+                                      : AppColors.primary,
                                 ),
                               ],
                             ),

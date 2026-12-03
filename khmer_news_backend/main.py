@@ -53,6 +53,29 @@ def run_pipeline(settings: Settings, dry_run: bool = False) -> list[dict]:
                 batch = future.result()
                 logger.info('[%s] Collected %d items', name, len(batch))
                 raw_items.extend(batch)
+                if name == 'YouTubeCollectorAgent' and batch:
+                    video_dicts = [
+                        {
+                            'id': item.item_id,
+                            'title': item.title,
+                            'description': item.description,
+                            'link': item.link,
+                            'publishedAt': item.published_at,
+                            'source': item.source,
+                            'category': 'វីដេអូ',
+                            'imageUrl': item.image_url,
+                        }
+                        for item in batch
+                        if item.title and item.link
+                    ]
+                    video_dicts.sort(
+                        key=lambda x: x.get('publishedAt', ''),
+                        reverse=True,
+                    )
+                    with _VIDEOS_LOCK:
+                        _LATEST_VIDEOS.clear()
+                        _LATEST_VIDEOS.extend(video_dicts)
+                    _save_cached_videos(video_dicts)
             except Exception as exc:
                 logger.error('[%s] Collector failed: %s', name, exc)
 
@@ -96,8 +119,35 @@ def run_pipeline(settings: Settings, dry_run: bool = False) -> list[dict]:
 
 _LATEST_ARTICLES: list[dict] = []
 _ARTICLES_LOCK = threading.Lock()
+_LATEST_VIDEOS: list[dict] = []
+_VIDEOS_LOCK = threading.Lock()
 _LOGO_CACHE: dict[str, tuple[bytes, str]] = {}
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _USERS_CACHE_FILE = os.path.join(_BASE_DIR, 'users_cache.json')
+_VIDEOS_CACHE_FILE = os.path.join(_BASE_DIR, 'videos_cache.json')
+
+
+def _load_cached_videos() -> None:
+    if not os.path.exists(_VIDEOS_CACHE_FILE):
+        return
+    try:
+        with open(_VIDEOS_CACHE_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        if isinstance(data, list) and data:
+            with _VIDEOS_LOCK:
+                _LATEST_VIDEOS.clear()
+                _LATEST_VIDEOS.extend(data)
+            logger.info('[VideosCache] Loaded %d cached videos', len(data))
+    except Exception as exc:
+        logger.warning('[VideosCache] Failed to load: %s', exc)
+
+
+def _save_cached_videos(videos: list[dict]) -> None:
+    try:
+        with open(_VIDEOS_CACHE_FILE, 'w', encoding='utf-8') as f:
+            json.dump(videos, f, ensure_ascii=False)
+    except Exception as exc:
+        logger.warning('[VideosCache] Failed to save: %s', exc)
 _USERS_LOCK = threading.Lock()
 _OAUTH_STATES: dict[str, tuple[str, float]] = {}
 
@@ -317,7 +367,7 @@ def _start_api_server(port: int | None = None) -> None:
 
         def do_POST(self):
             parsed = urlparse(self.path)
-            if parsed.path not in ('/auth/register', '/auth/login'):
+            if parsed.path not in ('/auth/register', '/auth/login', '/auth/reset-password'):
                 self._send_json(404, {'error': 'Not found'})
                 return
 
@@ -370,6 +420,18 @@ def _start_api_server(port: int | None = None) -> None:
                             'photoUrl': None,
                         },
                     )
+                    return
+
+                # /auth/reset-password
+                if parsed.path == '/auth/reset-password':
+                    if not existing:
+                        self._send_json(404, {'error': 'រកមិនឃើញគណនីអ៊ីមែលនេះទេ'})
+                        return
+                    salt_hex, hash_hex = _hash_password(password)
+                    existing['salt'] = salt_hex
+                    existing['passwordHash'] = hash_hex
+                    _save_users(users)
+                    self._send_json(200, {'status': 'ok'})
                     return
 
                 # /auth/login
@@ -502,6 +564,12 @@ def _start_api_server(port: int | None = None) -> None:
                 self.wfile.write(body)
                 return
 
+            if parsed.path == '/videos':
+                with _VIDEOS_LOCK:
+                    items = list(_LATEST_VIDEOS)
+                self._send_json(200, items)
+                return
+
             if parsed.path == '/market':
                 body = json.dumps(_fetch_market_data(), ensure_ascii=False).encode('utf-8')
                 self.send_response(200)
@@ -605,6 +673,7 @@ def main() -> None:
             _save_cached_articles(articles)
 
     _load_cached_articles()
+    _load_cached_videos()
     should_serve = args.serve or bool(os.getenv('PORT'))
 
     if should_serve:

@@ -16,14 +16,42 @@ class AuthService {
 
   FirebaseAuth? get _auth => isFirebaseReady ? FirebaseAuth.instance : null;
 
-  String get _backendBaseUrl {
+  String? _cachedBackendUrl;
+
+  Future<String> _resolveBackendBaseUrl() async {
+    if (_cachedBackendUrl != null) return _cachedBackendUrl!;
     if (kIsWeb) {
       final origin = Uri.base.origin;
       if (origin.contains('onrender.com')) {
+        _cachedBackendUrl = origin;
         return origin;
       }
+      if (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1') {
+        try {
+          final probe = await http
+              .get(Uri.parse('http://localhost:8000/health'))
+              .timeout(const Duration(milliseconds: 600));
+          if (probe.statusCode == 200) {
+            _cachedBackendUrl = 'http://localhost:8000';
+            return _cachedBackendUrl!;
+          }
+        } catch (_) {
+          // Local backend not running; fall back to Render.
+        }
+      }
     }
+    _cachedBackendUrl = _defaultBackendUrl;
     return _defaultBackendUrl;
+  }
+
+  Map<String, dynamic> _decodeJsonResponse(http.Response resp) {
+    final text = utf8.decode(resp.bodyBytes).trim();
+    if (!text.startsWith('{')) {
+      throw StateError(
+        'Server មិនទាន់បាន update កូដ Auth ថ្មីទេ (សូម rត់ backend ឬ push ឡើង Render)',
+      );
+    }
+    return jsonDecode(text) as Map<String, dynamic>;
   }
 
   Stream<UserProfile?> get authStateChanges {
@@ -88,15 +116,16 @@ class AuthService {
       return _userToProfile(credential.user);
     }
 
+    final baseUrl = await _resolveBackendBaseUrl();
     final resp = await http
         .post(
-          Uri.parse('$_backendBaseUrl/auth/login'),
+          Uri.parse('$baseUrl/auth/login'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'email': cleanEmail, 'password': password}),
         )
         .timeout(const Duration(seconds: 15));
 
-    final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+    final data = _decodeJsonResponse(resp);
     if (resp.statusCode != 200) {
       throw StateError(data['error']?.toString() ?? 'ចូលគណនីមិនបានជោគជ័យ');
     }
@@ -124,9 +153,10 @@ class AuthService {
       return _userToProfile(auth.currentUser);
     }
 
+    final baseUrl = await _resolveBackendBaseUrl();
     final resp = await http
         .post(
-          Uri.parse('$_backendBaseUrl/auth/register'),
+          Uri.parse('$baseUrl/auth/register'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
             'email': cleanEmail,
@@ -136,7 +166,7 @@ class AuthService {
         )
         .timeout(const Duration(seconds: 15));
 
-    final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+    final data = _decodeJsonResponse(resp);
     if (resp.statusCode != 200) {
       throw StateError(data['error']?.toString() ?? 'ចុះឈ្មោះមិនបានជោគជ័យ');
     }
@@ -156,9 +186,10 @@ class AuthService {
       return _userToProfile(credential.user);
     }
 
-    final origin = kIsWeb ? Uri.base.origin : _backendBaseUrl;
+    final baseUrl = await _resolveBackendBaseUrl();
+    final origin = kIsWeb ? Uri.base.origin : baseUrl;
     final authUri = Uri.parse(
-      '$_backendBaseUrl/auth/google/login?origin=${Uri.encodeComponent(origin)}',
+      '$baseUrl/auth/google/login?origin=${Uri.encodeComponent(origin)}',
     );
     await launchUrl(
       authUri,
@@ -168,10 +199,32 @@ class AuthService {
     return null;
   }
 
-  Future<void> resetPassword(String email) async {
+  Future<void> resetPassword(String email, {String? newPassword}) async {
     final auth = _auth;
-    if (auth == null) return;
-    await auth.sendPasswordResetEmail(email: email.trim());
+    if (auth != null) {
+      await auth.sendPasswordResetEmail(email: email.trim());
+      return;
+    }
+    if (newPassword == null || newPassword.length < 6) {
+      throw StateError('សូមបញ្ចូលពាក្យសម្ងាត់ថ្មីយ៉ាងតិច ៦ តួអក្សរ');
+    }
+    final baseUrl = await _resolveBackendBaseUrl();
+    final resp = await http
+        .post(
+          Uri.parse('$baseUrl/auth/reset-password'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'email': email.trim().toLowerCase(),
+            'password': newPassword,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
+    final data = _decodeJsonResponse(resp);
+    if (resp.statusCode != 200) {
+      throw StateError(
+        data['error']?.toString() ?? 'មិនអាចកំណត់ពាក្យសម្ងាត់ថ្មីបានទេ',
+      );
+    }
   }
 
   Future<void> signOut() async {

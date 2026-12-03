@@ -65,8 +65,8 @@ class AuthProvider extends ChangeNotifier {
     return _runAuthAction(() => _authService.signInWithGoogle());
   }
 
-  Future<void> resetPassword(String email) async {
-    await _authService.resetPassword(email);
+  Future<void> resetPassword(String email, {String? newPassword}) async {
+    await _authService.resetPassword(email, newPassword: newPassword);
   }
 
   Future<void> signOut() async {

@@ -25,6 +25,9 @@ class _VideosScreenState extends State<VideosScreen> {
     (label: 'PNN', keyword: 'pnn'),
     (label: 'កម្ពុជាថ្មី', keyword: 'kampuchea'),
     (label: 'VOA ខ្មែរ', keyword: 'voa'),
+    (label: 'RFA ខ្មែរ', keyword: 'rfa'),
+    (label: 'BTV', keyword: 'btv'),
+    (label: 'BBC', keyword: 'bbc'),
   ];
 
   int _selectedChannelIndex = 0;
@@ -49,7 +52,7 @@ class _VideosScreenState extends State<VideosScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 62,
+        toolbarHeight: 58,
         titleSpacing: 16,
         backgroundColor: isDark
             ? const Color(0xFF0E1117)
@@ -59,18 +62,21 @@ class _VideosScreenState extends State<VideosScreen> {
         title: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [AppColors.secondary, Color(0xFFFF4D6D)],
+                  colors: [AppColors.secondary, Color(0xFFD91E48)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.22),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.secondary.withValues(alpha: 0.30),
+                    color: AppColors.secondary.withValues(alpha: 0.26),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -79,50 +85,58 @@ class _VideosScreenState extends State<VideosScreen> {
               child: const Icon(
                 Icons.play_arrow_rounded,
                 color: Colors.white,
-                size: 22,
+                size: 21,
               ),
             ),
-            const SizedBox(width: 12),
-            const Text(
-              'វីដេអូព័ត៌មាន',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-                letterSpacing: -0.3,
-              ),
+            const SizedBox(width: 11),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'វីដេអូព័ត៌មាន',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19.5,
+                    letterSpacing: -0.3,
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  'ផ្សាយផ្ទាល់ • YouTube',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? const Color(0xFFFF6B81)
+                        : AppColors.secondary,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ),
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.09)
-                      : AppColors.lightBorder,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: AppColors.secondary,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircleAvatar(
-                    radius: 3,
-                    backgroundColor: AppColors.secondary,
+                const SizedBox(width: 6),
+                Text(
+                  '${videos.length} វីដេអូ',
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${videos.length} វីដេអូ',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -131,13 +145,13 @@ class _VideosScreenState extends State<VideosScreen> {
         children: [
           // Channel Filter Strip (Minimal Editorial Underline)
           Container(
-            height: 48,
+            height: 44,
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
                   color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : AppColors.lightBorder,
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : Colors.black.withValues(alpha: 0.06),
                 ),
               ),
             ),
@@ -158,35 +172,28 @@ class _VideosScreenState extends State<VideosScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(
-                        channel.label,
-                        style: TextStyle(
-                          fontSize: isSelected ? 13.5 : 13,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected
-                              ? theme.colorScheme.onSurface
-                              : theme.colorScheme.onSurfaceVariant,
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: Text(
+                          channel.label,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected
+                                ? (isDark ? Colors.white : AppColors.primary)
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
                       AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
+                        duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOutCubic,
-                        margin: const EdgeInsets.only(bottom: 3),
-                        height: 3,
-                        width: isSelected ? 28 : 0,
+                        height: 2.5,
+                        width: isSelected ? 26 : 0,
                         decoration: BoxDecoration(
                           color: activeColor,
-                          borderRadius: BorderRadius.circular(3),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: activeColor.withValues(alpha: 0.6),
-                                    blurRadius: 6,
-                                  ),
-                                ]
-                              : null,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ],

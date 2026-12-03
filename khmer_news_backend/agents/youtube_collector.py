@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import logging
 import re
@@ -22,26 +23,33 @@ class YouTubeCollectorAgent(BaseCollector):
         self,
         channel_ids: list[str],
         api_key: str = '',
-        limit_per_channel: int = 5,
+        limit_per_channel: int = 15,
     ):
         self.channel_refs = [c.strip() for c in channel_ids if c.strip()]
         self.api_key = api_key.strip()
         self.limit_per_channel = limit_per_channel
         self._resolved_ids: dict[str, str] = {}
 
+    def _collect_one(self, ref: str) -> list[RawNewsItem]:
+        channel_id = self._resolve_channel_id(ref)
+        if not channel_id:
+            return []
+        if self.api_key:
+            return self._fetch_via_api(channel_id)
+        return self._fetch_via_rss(channel_id)
+
     def collect(self) -> list[RawNewsItem]:
+        if not self.channel_refs:
+            return []
         items: list[RawNewsItem] = []
-        for ref in self.channel_refs:
-            try:
-                channel_id = self._resolve_channel_id(ref)
-                if not channel_id:
-                    continue
-                if self.api_key:
-                    items.extend(self._fetch_via_api(channel_id))
-                else:
-                    items.extend(self._fetch_via_rss(channel_id))
-            except Exception as exc:
-                logger.warning('[YouTube] Failed %s: %s', ref, exc)
+        with ThreadPoolExecutor(max_workers=min(8, len(self.channel_refs))) as pool:
+            futures = {pool.submit(self._collect_one, ref): ref for ref in self.channel_refs}
+            for future in as_completed(futures):
+                ref = futures[future]
+                try:
+                    items.extend(future.result())
+                except Exception as exc:
+                    logger.warning('[YouTube] Failed %s: %s', ref, exc)
         return items
 
     def _resolve_channel_id(self, ref: str) -> str | None:
