@@ -67,14 +67,11 @@ DEFAULT_RSS_SOURCES = [
 
 DEFAULT_YOUTUBE_CHANNELS = [
     '@freshnewstv',
-    '@PNNTV',
-    '@KampucheathmeyDaily',
+    '@PNNTVNEWSOFFICIAL',
+    '@TVKampucheaThmey',
     '@VOAKhmer',
     '@RFAKhmer',
-    '@BTVNewsCambodia',
-    '@CNCNewsCambodia',
     '@HangMeasHDTV',
-    '@ThmeyThmeyOfficial',
     '@BBCNews',
 ]
 
